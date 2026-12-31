@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using VentilOS.Core.Hardware;
 
 namespace VentilOS.Core.Control;
 
@@ -7,12 +8,28 @@ namespace VentilOS.Core.Control;
 [JsonDerivedType(typeof(FixedSetting), "fixed")]
 [JsonDerivedType(typeof(CurveSetting), "curve")]
 [JsonDerivedType(typeof(QuietSetting), "quiet")]
+[JsonDerivedType(typeof(ModeSetting), "vendor")]
 public abstract record FanSetting;
 
 /// <summary>El BIOS o firmware decide la velocidad.</summary>
 public sealed record AutomaticSetting : FanSetting
 {
     public static AutomaticSetting Instance { get; } = new();
+}
+
+/// <summary>Un modo del fabricante. Para el automático se usa <see cref="AutomaticSetting"/>.</summary>
+public sealed record ModeSetting : FanSetting
+{
+    [JsonConstructor]
+    public ModeSetting(FanMode choice)
+    {
+        if (choice is not (FanMode.Quiet or FanMode.Performance)) throw new ArgumentOutOfRangeException(nameof(choice));
+        Choice = choice;
+    }
+
+    public FanMode Choice { get; }
+
+    public static FanSetting For(FanMode mode) => mode == FanMode.Automatic ? AutomaticSetting.Instance : new ModeSetting(mode);
 }
 
 public sealed record FixedSetting : FanSetting

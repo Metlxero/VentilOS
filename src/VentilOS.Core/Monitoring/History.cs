@@ -28,10 +28,12 @@ public sealed class History
         if (state.Sensors.Count + state.Fans.Count == 0) return false;
         // Un reloj que retrocede no debe dejar el historial detenido.
         if (state.Timestamp - _last < Every && state.Timestamp >= _last) return false;
+        // Un modo no es un número: no hay nada que dibujar.
+        var fans = state.Fans.Where(f => !f.Fan.HasModes);
         HistorySeries[] series =
         [
             .. state.Sensors.Where(s => s.Sensor.Kind == SensorKind.Temperature).Select(s => new HistorySeries(s.Sensor.Id, sensorName?.Invoke(s.Sensor) ?? s.Sensor.Name, "°C")),
-            .. state.Fans.Select(f => new HistorySeries(f.Fan.Id, fanName?.Invoke(f.Fan) ?? f.Fan.Name, f.Fan.ReportsRpm ? "RPM" : "%")),
+            .. fans.Select(f => new HistorySeries(f.Fan.Id, fanName?.Invoke(f.Fan) ?? f.Fan.Name, f.Fan.ReportsRpm ? "RPM" : "%")),
         ];
         // Otro equipo, u otros componentes: los valores anteriores ya no corresponden.
         if (!series.Select(s => s.Id).SequenceEqual(Series.Select(s => s.Id))) _rows.Clear();
@@ -39,7 +41,7 @@ public sealed class History
         _rows.Enqueue((state.Timestamp,
         [
             .. state.Sensors.Where(s => s.Sensor.Kind == SensorKind.Temperature).Select(s => s.Health == SensorHealth.Healthy ? s.Value : null),
-            .. state.Fans.Select(f => f.Fan.ReportsRpm ? f.Rpm : f.Percent),
+            .. fans.Select(f => f.Fan.ReportsRpm ? f.Rpm : f.Percent),
         ]));
         if (_rows.Count > Capacity) _rows.Dequeue();
         return true;

@@ -116,11 +116,7 @@ public sealed partial class HomeViewModel : ObservableObject
     public HomeViewModel(ControlService service)
     {
         _service = service;
-        Keys =
-        [
-            Key(ControlService.AutomaticId), Key(BuiltInProfiles.SilentId), Key(BuiltInProfiles.BalancedId),
-            Key(BuiltInProfiles.GamingId), Key(BuiltInProfiles.MaximumId),
-        ];
+        Keys = [.. service.SpeedIds.Select(Key)];
 
         foreach (var kind in Shown)
         {
@@ -146,6 +142,9 @@ public sealed partial class HomeViewModel : ObservableObject
     public bool HasOtherFans => _others.Count > 0;
     public bool HasTemperatures => _temperatures.Count > 0;
     public string? MoreFans { get; }
+
+    /// <summary>Qué cambian las teclas cuando el equipo solo tiene los modos del fabricante.</summary>
+    [ObservableProperty] public partial string? ModesNote { get; set; }
 
     public bool ShowKeys => _service is { CanControl: true, HasReadyFan: true };
 
@@ -224,8 +223,8 @@ public sealed partial class HomeViewModel : ObservableObject
 
         // Si un ventilador falla, el dibujo lo muestra a él en lugar del principal.
         var main = state.Fans.FirstOrDefault(f => f.IsStalled) ?? state.Fans.FirstOrDefault();
-        Speed = main is null || main.Rpm == 0 ? 0 : main.Percent ?? Math.Clamp((main.Rpm ?? 0) / TypicalTopRpm * 100, 0, 100);
-        Pace = _service.Link != FeedStatus.Connected ? "" : main is null ? Texts.Get("fan.none") : Wording.FanPace(main.Percent, main.Rpm);
+        Speed = main?.Mode is { } drawn ? DrawnSpeed(drawn) : main is null || main.Rpm == 0 ? 0 : main.Percent ?? Math.Clamp((main.Rpm ?? 0) / TypicalTopRpm * 100, 0, 100);
+        Pace = _service.Link != FeedStatus.Connected ? "" : main is null ? Texts.Get("fan.none") : main.Mode is { } mode ? Texts.Get("fan.mode." + mode.ToString().ToLowerInvariant()) : Wording.FanPace(main.Percent, main.Rpm);
         FanName = main is null || state.Fans.Count == 1 ? "" : _service.FanName(main.Fan);
         (BigNumber, BigUnit) = main switch
         {
@@ -240,15 +239,26 @@ public sealed partial class HomeViewModel : ObservableObject
             line.Value = Reading(fan);
         }
 
-        var active = _service.Config.ActiveProfileId;
+        // Con modos se marca el que está puesto de verdad, también mientras se prueba o si se cambia con Fn + Q.
+        var active = _service.UsesModes && main?.Mode is { } current ? IdOf(current) : _service.Config.ActiveProfileId;
+        ModesNote = !_service.UsesModes ? null : Texts.Get(_service.MustTryModes ? "home.modes.untested" : "home.modes");
         foreach (var key in Keys) key.IsPressed = key.Id == active;
         KeyAbout = Keys.FirstOrDefault(k => k.IsPressed)?.About ?? Texts.Get("home.custom");
 
         UpdateAlert(state);
     }
 
+    // Solo para dibujar el giro: estas laptops no informan la velocidad.
+    private static double DrawnSpeed(FanMode mode) => mode switch { FanMode.Quiet => 20, FanMode.Performance => 75, _ => 45 };
+
+    private static string IdOf(FanMode mode) => mode switch
+    {
+        FanMode.Quiet => BuiltInProfiles.SilentId, FanMode.Performance => BuiltInProfiles.GamingId, _ => ControlService.AutomaticId,
+    };
+
     public static string Reading(FanStatus fan) => fan switch
     {
+        { Mode: { } mode } => Texts.Get("key." + IdOf(mode)),
         { Rpm: { } rpm } => $"{Wording.Number(rpm)} RPM",
         { Percent: { } percent } => $"{Wording.Number(percent)} %",
         _ => Texts.Get("level.none"),
@@ -260,7 +270,7 @@ public sealed partial class HomeViewModel : ObservableObject
     private void UpdateAlert(EngineState state)
     {
         (string Key, FanStatus? Fan, bool Serious)? alert =
-            state.IsCritical ? ("critical", null, true)
+            state.IsCritical ? (CriticalKey(), null, true)
             : state.Fans.FirstOrDefault(f => f.IsStalled) is { } stalled ? ("stalled", stalled, true)
             : state.Fans.FirstOrDefault(f => f.State == FanControlState.Faulted) is { } faulted ? ("fault", faulted, false)
             : state.Fans.Any(f => f.State == FanControlState.SafeMode) ? ("safe", null, false)
@@ -272,5 +282,12 @@ public sealed partial class HomeViewModel : ObservableObject
         AlertIsSerious = alert?.Serious ?? false;
     }
 
-    private SpeedKey Key(string id) => new(id, Texts.Get("key." + id), Texts.Get($"key.{id}.about"), _service.Apply);
+    /// <summary>Solo se dice que los ventiladores van al máximo si el programa los está moviendo.</summary>
+    private string CriticalKey() => !_service.CanControl || !_service.HasPermission ? "hot" : _service.UsesModes ? "hot.modes" : "critical";
+
+    private SpeedKey Key(string id)
+    {
+        var about = $"key.{id}.about";
+        return new(id, Texts.Get("key." + id), Texts.Get(_service.UsesModes && Texts.Has(about + ".modes") ? about + ".modes" : about), _service.Apply);
+    }
 }

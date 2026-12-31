@@ -22,8 +22,9 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
 
     private static readonly TimeSpan ConflictsEvery = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan StorageLimit = TimeSpan.FromMinutes(2);
-    /// <summary>Sin medir el ventilador, una velocidad que casi cualquiera mantiene girando.</summary>
+    private const int MostModesTries = 5;
     private static readonly TimeSpan IdentifyAgain = TimeSpan.FromSeconds(30);
+    /// <summary>Sin medir el ventilador, una velocidad que casi cualquiera mantiene girando.</summary>
     private const double BoardFloor = 30, LaptopFloor = 25;
     /// <summary>Zona, temperatura, velocidad leída y velocidad pedida en las HP con chip KBC1126 y parecidos.</summary>
     private static readonly string[] FanFields = ["CRZN", "TEMP", "FRDC", "FTGC"];
@@ -37,6 +38,9 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
     private LaptopCatalog _catalog;
     private EcBus? _bus;
     private EcFans? _laptop;
+    private LenovoModes? _modes;
+    private string? _modesNote;
+    private int _modesTries;
     private readonly AcpiTable? _firmware;
     private SupportReport _support = null!;
     private bool _identified;
@@ -69,14 +73,14 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         Machine = new WindowsMachine().Detect();
         _isHp = Vendors.Normalize(Machine.Manufacturer) == "HP";
         _firmware = Machine.FormFactor == FormFactor.Laptop ? Firmware.ReadDsdt() : null;
-        _guard = new GuardedFans(id => _laptop?.Has(id) == true ? _laptop : _board.Has(id) ? _board : _gpu.Has(id) ? _gpu : null, new OwnershipLog(), beforeWrite);
+        _guard = new GuardedFans(id => id == LenovoModes.FanId ? _modes : _laptop?.Has(id) == true ? _laptop : _board.Has(id) ? _board : _gpu.Has(id) ? _gpu : null, new OwnershipLog(), beforeWrite);
     }
 
     public string Name => "Windows";
     public MachineIdentity Machine { get; }
 
     /// <summary>Identifica el equipo y lo que se escribiría en él. Si cambia, los permisos anteriores no valen.</summary>
-    public string PlanKey => _laptop is null ? Machine.Fingerprint : $"{Machine.Fingerprint}-{LaptopCatalog.KeyOf(_laptop.Profile)}";
+    public string PlanKey => _modes is not null ? $"{Machine.Fingerprint}-modos" : _laptop is null ? Machine.Fingerprint : $"{Machine.Fingerprint}-{LaptopCatalog.KeyOf(_laptop.Profile)}";
 
     public int CatalogVersion => _catalog.Version;
 
@@ -104,6 +108,11 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
     public void SetFanPercent(string fanId, double percent)
     {
         lock (_gate) _guard.Set(fanId, percent);
+    }
+
+    public void SetFanMode(string fanId, FanMode mode)
+    {
+        lock (_gate) _guard.SetMode(fanId, mode);
     }
 
     public void RestoreAutomatic(string fanId)
@@ -214,6 +223,13 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         }
 
         AddLaptopFans(fans, speeds, now);
+        if (_modes is not null)
+        {
+            fans.Add(new FanDescriptor(LenovoModes.FanId, "Ventilador", FanKind.Fan, IsControllable: true, CanRestore: true, ReportsRpm: false,
+                MinimumSafePercent: 0, NeedsTest: !_modes.IsTested, HasModes: true));
+            speeds[LenovoModes.FanId] = new FanReading(null, null, _modes.Mode);
+        }
+
         var support = _support.Reason is SupportReason.NoDesktopController && board.Count + gpu.Count > 0
             ? _support with { Level = SupportLevel.ControlAvailable, Reason = SupportReason.DesktopController } : _support;
         if (now - _conflictsChecked > ConflictsEvery) (_conflicts, _conflictsChecked) = (Conflicts.Find(), now);
@@ -224,7 +240,7 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         var surveyed = !_surveyShown && _survey is { IsCompleted: true };
         _surveyShown |= surveyed;
         if (structure || surveyed || Report!.NeedsRestart != _guard.NeedsRestart || !Report.Conflicts.SequenceEqual(_conflicts))
-            Report = new HardwareReport(_version, Machine, _driver is not null, support, _laptop?.Profile.Describe(_catalog.Source), sensors, fans, _guard.NeedsRestart, _conflicts,
+            Report = new HardwareReport(_version, Machine, _driver is not null, support, _modes is not null ? LenovoModes.Describe() : _laptop?.Profile.Describe(_catalog.Source), sensors, fans, _guard.NeedsRestart, _conflicts,
                 Notes(hardware, live.Select(l => l.Raw), sensors), _catalog.Version);
         return structure;
     }
@@ -250,11 +266,12 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
     /// <summary>Busca el perfil del modelo exacto y comprueba, solo leyendo, que encaja con el chip.</summary>
     private void Identify(DateTimeOffset now)
     {
-        _laptop = null;
+        (_laptop, _modes) = (null, null);
         _bus?.Dispose();
         _bus = null;
         _support = _catalog.ToModels().Evaluate(Machine);
         _identified = true;
+        if (_support.Level == SupportLevel.ReadOnly && IdentifyModes(now)) return;
         if (_support is not { Reason: SupportReason.ExactProfile, Profile: { } entry }) return;
 
         SupportReport ReadOnly(SupportReason reason) => _support with { Level = SupportLevel.ReadOnly, Reason = reason };
@@ -289,6 +306,30 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         if (_laptop is null) _support = ReadOnly(SupportReason.ProfileNotConfirmed);
     }
 
+    /// <summary>Pregunta a la laptop, sin cambiar nada, si tiene los modos de Lenovo.</summary>
+    private bool IdentifyModes(DateTimeOffset now)
+    {
+        if (!LenovoModes.MayHave(Machine, _firmware)) return false;
+        var modes = new LenovoModes(new LenovoPower(), LenovoModes.IsTestedModel(Machine));
+        try
+        {
+            var fits = modes.LooksRight();
+            _modesNote = modes.Facts;
+            if (!fits) return false;
+        }
+        catch (IOException e)
+        {
+            _modesNote = e.Message;
+            // Al encender, el controlador de Lenovo puede tardar en estar listo.
+            if (++_modesTries < MostModesTries) (_identified, _nextTry) = (false, now + IdentifyAgain);
+            return false;
+        }
+
+        _modes = modes;
+        _support = _support with { Level = SupportLevel.ControlAvailable, Reason = modes.IsTested ? SupportReason.VendorMethod : SupportReason.VendorMethodUntested };
+        return true;
+    }
+
     private static bool Agrees(IReadOnlyDictionary<string, byte> expected, IReadOnlyDictionary<string, byte>? found) =>
         found is not null && expected.All(e => found[e.Key] == e.Value);
 
@@ -297,11 +338,12 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         try
         {
             _laptop?.Poll(now);
+            _modes?.Poll(now);
         }
         catch (IOException e)
         {
             // El chip puede estar ocupado un momento. Si la orden falla de verdad, el motor lo verá al escribir.
-            _errors["chip de la laptop"] = e.Message;
+            _errors[_modes is null ? "chip de la laptop" : "modos de Lenovo"] = e.Message;
         }
     }
 
@@ -434,6 +476,7 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
             $"PawnIO: {_driver ?? "no instalado"}",
             $"Catálogo de laptops: {_catalog.Version}, {_catalog.Source}",
             .. Machine.FormFactor == FormFactor.Laptop ? [FirmwareNote()] : Array.Empty<string>(),
+            .. _modesNote is null ? [] : new[] { $"Modos de Lenovo: {_modesNote}" },
             .. hardware.Select(h => $"Componente: {h.HardwareType}, {h.Name}"),
             .. _errors.Select(e => $"Error al leer {e.Key}: {e.Value}"),
             .. raw.Where(r => r.Kind == ReadingKind.Control).Select(r => $"Control: {r.Device}, {r.Index}, {r.Name}"),

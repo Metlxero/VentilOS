@@ -17,9 +17,10 @@ public enum FanControlState { ReadOnly, Firmware, Controlled, AwaitingConfirmati
 
 /// <param name="Rpm">Null si el equipo no informa RPM.</param>
 /// <param name="CommandedPercent">Velocidad ordenada por el programa, o null si manda el firmware.</param>
+/// <param name="Mode">Modo del fabricante, solo si el ventilador los tiene.</param>
 public sealed record FanStatus(
     FanDescriptor Fan, double? Rpm, double? Percent, double? CommandedPercent,
-    FanControlState State, bool IsStalled, TimeSpan? ConfirmationRemaining, FanRunStatus? Run = null);
+    FanControlState State, bool IsStalled, TimeSpan? ConfirmationRemaining, FanRunStatus? Run = null, FanMode? Mode = null);
 
 public sealed record SensorStatus(SensorDescriptor Sensor, double? Value, SensorHealth Health, SensorStatistics? Statistics);
 

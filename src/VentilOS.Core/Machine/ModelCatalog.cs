@@ -22,6 +22,8 @@ public enum SupportLevel
 public enum SupportReason
 {
     DesktopController, VendorMethod, ExactProfile,
+    /// <summary>La laptop dice tener un método propio del fabricante, pero nadie lo ha comprobado en ese modelo.</summary>
+    VendorMethodUntested,
     ModelNotInCatalog, ModelUnknown, ProfileWithoutRestore, ProfileNeedsReview, AmbiguousProfile, NoDesktopController,
     /// <summary>Hay perfil, pero lo que se lee del chip no encaja con él.</summary>
     ProfileNotConfirmed,

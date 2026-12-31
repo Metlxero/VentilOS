@@ -42,6 +42,7 @@
           </ItemsControl>
         </Border>
         <TextBlock Classes="soft" Text="{Binding KeyAbout}" Margin="4,0"/>
+        <TextBlock Classes="muted" Text="{Binding ModesNote}" TextWrapping="Wrap" Margin="4,0" IsVisible="{Binding ModesNote, Converter={x:Static ObjectConverters.IsNotNull}}"/>
       </StackPanel>
 
       <Border Classes="card" IsVisible="{Binding ShowRestart}">

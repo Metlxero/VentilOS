@@ -43,6 +43,7 @@ public static class ServiceHost
         {
             SupportReason.ExactProfile => WindowsMachine.DriverVersion() is null ? "falta-pawnio" : "control",
             SupportReason.NoDesktopController => "escritorio",
+            _ when LenovoModes.IsTestedModel(machine) => "control",
             _ => "lectura",
         };
         File.WriteAllText(file, $"{machine.Manufacturer} {machine.Model}\r\n{answer}\r\n", new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));

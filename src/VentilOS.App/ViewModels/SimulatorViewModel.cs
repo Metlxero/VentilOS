@@ -18,6 +18,7 @@ public sealed partial class SimulatorViewModel : ObservableObject
         Machines =
         [
             new(SimulatedMachine.Desktop, Texts.Get("sim.desktop")), new(SimulatedMachine.Laptop, Texts.Get("sim.laptop")),
+            new(SimulatedMachine.ModesLaptop, Texts.Get("sim.modes")), new(SimulatedMachine.UntestedModesLaptop, Texts.Get("sim.modes.untested")),
             new(SimulatedMachine.LockedLaptop, Texts.Get("sim.locked")), new(SimulatedMachine.WorstCase, Texts.Get("sim.worst")),
             new(SimulatedMachine.Empty, Texts.Get("sim.empty")),
         ];

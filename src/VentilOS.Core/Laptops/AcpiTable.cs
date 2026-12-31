@@ -10,7 +10,7 @@ namespace VentilOS.Core.Laptops;
 public sealed class AcpiTable
 {
     private const int HeaderSize = 36;
-    private const byte ExtendedPrefix = 0x5B, FieldCode = 0x81, RegionCode = 0x80, StoreCode = 0x70;
+    private const byte ExtendedPrefix = 0x5B, FieldCode = 0x81, RegionCode = 0x80, StoreCode = 0x70, MethodCode = 0x14;
     private const byte Reserved = 0, Access = 1, Connection = 2, ExtendedAccess = 3;
 
     private readonly byte[] _data;
@@ -83,6 +83,21 @@ public sealed class AcpiTable
     private static bool AboutFans(string name) =>
         name.Contains("FAN") || name.Contains("RPM") || name.Contains("PWM") || name.Contains("TAC") || name.Contains("DUST")
         || name is "FA1S" or "FA2S" or "FASF" or "FCMO" or "SPMO" or "FRDC" or "FTGC" or "CRZN" or "FSPD" or "FLVL";
+
+    /// <summary>La tabla trae una función con ese nombre.</summary>
+    public bool Defines(string method)
+    {
+        var name = Encoding.ASCII.GetBytes(method);
+        for (var i = HeaderSize; i < _data.Length - 1; i++)
+        {
+            if (_data[i] != MethodCode) continue;
+            // Los dos bits altos dicen cuántos bytes más ocupa el tamaño.
+            var at = i + 2 + (_data[i + 1] >> 6);
+            if (at + name.Length <= _data.Length && _data.AsSpan(at, name.Length).SequenceEqual(name)) return true;
+        }
+
+        return false;
+    }
 
     private IEnumerable<(string Region, List<Field> Fields)> Blocks()
     {

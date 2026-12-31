@@ -2,7 +2,7 @@
 
 Muestra las temperaturas y las RPM de tu computadora con Windows 10 u 11, y te deja elegir cuánto ruido hace el ventilador. Es gratuito y de código abierto.
 
-> **Beta.** El control se ha probado en una sola laptop real, una HP ProBook 4430s. En los demás equipos solo se ha comprobado con simulaciones. Úsalo bajo tu responsabilidad y [cuenta cómo te fue](https://github.com/Metlxero/VentilOS/issues/new?template=compatibilidad.yml).
+> **Beta.** El control se ha probado en una HP ProBook 4430s. En una Lenovo Yoga 7 14ITL5 se probaron las órdenes de sus tres modos, pero aún no el programa completo. En los demás equipos solo se ha comprobado con simulaciones. Úsalo bajo tu responsabilidad y [cuenta cómo te fue](https://github.com/Metlxero/VentilOS/issues/new?template=compatibilidad.yml).
 
 ## Qué hace
 
@@ -16,6 +16,7 @@ Muestra las temperaturas y las RPM de tu computadora con Windows 10 u 11, y te d
 El programa reconoce la marca y el modelo al instalarse y dice qué se puede hacer.
 
 - **Laptops:** solo controla el modelo exacto que esté en el catálogo. Un modelo parecido no basta. Lista en [docs/COMPATIBILIDAD.md](docs/COMPATIBILIDAD.md). Si falta el tuyo, así se [agrega una laptop](docs/AGREGAR-UNA-LAPTOP.md).
+- **Laptops Lenovo con modos (Fn + Q):** Automático, Silencio y Fuerte, sin porcentajes ni RPM. Solo aparecen si la propia laptop dice que los tiene. En los modelos que nadie ha probado, cada cambio se deshace en 15 segundos hasta que conserves uno. [Cómo funciona](docs/MODOS-DE-LENOVO.md).
 - **PC de escritorio:** depende del chip de la placa.
 - **Las demás:** temperaturas y RPM, sin control.
 
@@ -24,7 +25,7 @@ Para leer el procesador y controlar ventiladores hace falta [PawnIO](https://paw
 ## Qué protege tu computadora
 
 - Empieza solo leyendo. El control se activa por ventilador, y en laptops te muestra antes qué escribirá, de dónde salió ese dato y cómo se deshace.
-- Si el procesador o la gráfica llegan al límite, los ventiladores suben al 100 %, elijas lo que elijas.
+- Si el procesador o la gráfica llegan al límite, los ventiladores suben al 100 %, elijas lo que elijas. En las laptops con modos, Silencio se pausa y la laptop decide.
 - Si falla un sensor o se cierra el programa, el ventilador vuelve a automático. Un segundo proceso vigila que el servicio siga vivo.
 - Un cambio manual se deshace a los 15 segundos si no lo confirmas.
 - Nunca toca el BIOS ni el firmware.
@@ -79,4 +80,4 @@ Más detalles: [complementos](docs/COMPLEMENTOS.md), [cómo publicar](docs/PUBLI
 
 GPL-3.0. Consulta [LICENSE](LICENSE).
 
-Los perfiles de laptops vienen de [NBFC-Linux](https://github.com/nbfc-linux/nbfc-linux) y de NoteBook FanControl, de Stefan Hirschmann y colaboradores, también GPL-3.0. Cada perfil conserva el nombre de su autor. Los sensores se leen con [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). La lista completa está en [LICENCIAS.txt](tools/paquete/LICENCIAS.txt).
+Los perfiles de laptops vienen de [NBFC-Linux](https://github.com/nbfc-linux/nbfc-linux) y de NoteBook FanControl, de Stefan Hirschmann y colaboradores, también GPL-3.0. Cada perfil conserva el nombre de su autor. Los modos de Lenovo se documentaron a partir del controlador [ideapad-laptop](https://github.com/torvalds/linux/blob/master/drivers/platform/x86/lenovo/ideapad-laptop.c) de Linux y de [OpenLenovoSettings](https://github.com/dantmnf/OpenLenovoSettings), sin copiar su código. Los sensores se leen con [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). La lista completa está en [LICENCIAS.txt](tools/paquete/LICENCIAS.txt).

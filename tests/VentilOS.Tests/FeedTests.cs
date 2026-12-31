@@ -101,15 +101,15 @@ public class FeedTests
     [Theory]
     [InlineData("no es json\n")]
     [InlineData("null\n")]
-    [InlineData("""{"version":2}""" + "\n")]
-    [InlineData("""{"version":2,"report":{"serviceVersion":"1"}}""" + "\n")]
+    [InlineData("""{"version":3}""" + "\n")]
+    [InlineData("""{"version":3,"report":{"serviceVersion":"1"}}""" + "\n")]
     public void Broken_messages_are_rejected(string line) =>
         Assert.Throws<InvalidDataException>(() => FeedProtocol.Read(Encoding.UTF8.GetBytes(line)));
 
     [Fact]
     public void Duplicated_identifiers_are_rejected()
     {
-        var line = FeedProtocol.Write(new FeedMessage(2, Report with { Sensors = [.. Report.Sensors, .. Report.Sensors] }));
+        var line = FeedProtocol.Write(new FeedMessage(FeedProtocol.Version, Report with { Sensors = [.. Report.Sensors, .. Report.Sensors] }));
         Assert.Throws<InvalidDataException>(() => FeedProtocol.Read(line));
     }
 
@@ -171,10 +171,10 @@ public class FeedTests
     [Theory]
     [InlineData("basura")]
     [InlineData("""{"version":1,"number":1,"command":{"$type":"keep","fanId":"a"}}""")]
-    [InlineData("""{"version":2,"number":1}""")]
-    [InlineData("""{"version":2,"number":1,"command":{"$type":"escribirRegistro","register":47,"value":1}}""")]
-    [InlineData("""{"version":2,"number":1,"command":{"$type":"try","fanId":"a","setting":{"mode":"fixed","percent":900}}}""")]
-    [InlineData("""{"version":2,"number":1,"command":{"$type":"plan","plan":{"controlledFans":[null]}}}""")]
+    [InlineData("""{"version":3,"number":1}""")]
+    [InlineData("""{"version":3,"number":1,"command":{"$type":"escribirRegistro","register":47,"value":1}}""")]
+    [InlineData("""{"version":3,"number":1,"command":{"$type":"try","fanId":"a","setting":{"mode":"fixed","percent":900}}}""")]
+    [InlineData("""{"version":3,"number":1,"command":{"$type":"plan","plan":{"controlledFans":[null]}}}""")]
     public async Task Invalid_commands_close_the_connection_and_do_nothing(string line)
     {
         Assert.Throws<InvalidDataException>(() => FeedProtocol.ReadCommand(Encoding.UTF8.GetBytes(line)));

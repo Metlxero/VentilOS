@@ -21,6 +21,8 @@ public sealed class FanEngine : IDisposable
         /// <summary>Verdadero desde la primera escritura hasta que el firmware recupera el control.</summary>
         public bool Owned;
         public double? Commanded;
+        /// <summary>Último modo pedido y cumplido. Null si toca volver a pedirlo.</summary>
+        public FanMode? CommandedMode;
         public DateTimeOffset LastWrite;
         public int WriteFailures;
         public bool Faulted;
@@ -193,6 +195,7 @@ public sealed class FanEngine : IDisposable
             var check = Validate(fanId, AutomaticSetting.Instance);
             if (check != CommandResult.Accepted) return check;
             var fan = _fans[fanId];
+            if (fan.Descriptor.HasModes) return CommandResult.NotSupported;
             // Medir obliga a detener el ventilador, y una bomba no se detiene nunca.
             if (kind == FanRunKind.Calibrate && (fan.Descriptor.Kind == FanKind.Pump || !fan.Descriptor.ReportsRpm)) return CommandResult.NotSupported;
             if (_fans.Values.Any(f => f.Run is not null)) return CommandResult.NotSupported;
@@ -241,6 +244,13 @@ public sealed class FanEngine : IDisposable
             foreach (var fan in _fans.Values.Where(f => f.Enabled))
             {
                 RevertIfExpired(fan, now);
+                if (fan.Descriptor.HasModes)
+                {
+                    FollowKeyboard(fan);
+                    DriveMode(fan, now);
+                    continue;
+                }
+
                 Drive(fan, now, elapsed);
                 CheckRotation(fan, now);
             }
@@ -277,7 +287,7 @@ public sealed class FanEngine : IDisposable
             _critical = false;
             _lastTick = null;
             _health.Reset();
-            foreach (var fan in _fans.Values.Where(f => f.Enabled)) (fan.SafeMode, fan.HealthySince) = (true, null);
+            foreach (var fan in _fans.Values.Where(f => f is { Enabled: true, Descriptor.HasModes: false })) (fan.SafeMode, fan.HealthySince) = (true, null);
             Raise(EngineEventCode.Resumed);
         }
     }
@@ -296,6 +306,7 @@ public sealed class FanEngine : IDisposable
     {
         if (!_fans.TryGetValue(fanId, out var fan)) return CommandResult.UnknownFan;
         if (!fan.Descriptor.IsControllable) return CommandResult.ReadOnlyFan;
+        if (setting is not AutomaticSetting && setting is ModeSetting != fan.Descriptor.HasModes) return CommandResult.NotSupported;
         if (setting switch { CurveSetting c => c.Source, QuietSetting q => q.Source, _ => null } is { } source && source.Inputs.Any(i =>
                 !_hardware.Sensors.Any(s => s.Id == i.SensorId && s.Kind == SensorKind.Temperature)))
             return CommandResult.UnknownSensor;
@@ -309,6 +320,7 @@ public sealed class FanEngine : IDisposable
         // Un ajuste nuevo es también la forma de reintentar un ventilador con fallos.
         fan.Faulted = false;
         fan.WriteFailures = 0;
+        fan.CommandedMode = null;
     }
 
     private void ReadHardware(DateTimeOffset now)
@@ -394,6 +406,50 @@ public sealed class FanEngine : IDisposable
         Assign(fan, confirmed);
         fan.ClearPending();
         Raise(EngineEventCode.ManualChangeReverted, fan.Descriptor.Id);
+    }
+
+    /// <summary>Alguien cambió el modo con Fn + Q o con el programa de Lenovo: se respeta en vez de pelear.</summary>
+    private void FollowKeyboard(Fan fan)
+    {
+        if (_snapshot?.Fans.GetValueOrDefault(fan.Descriptor.Id)?.Mode is not { } found) return;
+        // Todavía no se pidió nada: en automático no hace falta mandar órdenes, vale el modo que ya tenga la laptop.
+        var untouched = fan is { CommandedMode: null, Owned: false, Faulted: false, Setting: AutomaticSetting };
+        if (!untouched && (fan.CommandedMode is not { } asked || found == asked || _snapshot.Timestamp <= fan.LastWrite)) return;
+        Assign(fan, ModeSetting.For(found));
+        fan.ClearPending();
+        // Ya está puesto. Al terminar se vuelve a automático, lo haya elegido quien lo haya elegido.
+        (fan.CommandedMode, fan.Owned) = (found, fan.Owned || found != FanMode.Automatic);
+    }
+
+    /// <summary>El firmware sigue cuidando la temperatura: no hacen falta sensores para elegir un modo.</summary>
+    private void DriveMode(Fan fan, DateTimeOffset now)
+    {
+        if (fan.Faulted)
+        {
+            Restore(fan);
+            return;
+        }
+
+        var wanted = fan.Setting is ModeSetting { Choice: var choice } ? choice : FanMode.Automatic;
+        // Con demasiado calor no se le pide que haga menos ruido.
+        if (_critical && wanted == FanMode.Quiet) wanted = FanMode.Automatic;
+        if (fan.CommandedMode == wanted) return;
+        try
+        {
+            fan.Owned = true;
+            if (wanted == FanMode.Automatic) _hardware.RestoreAutomatic(fan.Descriptor.Id);
+            else _hardware.SetFanMode(fan.Descriptor.Id, wanted);
+            (fan.Owned, fan.CommandedMode, fan.LastWrite, fan.WriteFailures) = (wanted != FanMode.Automatic, wanted, now, 0);
+            fan.RestoreFailureReported = false;
+        }
+        catch (Exception)
+        {
+            Raise(EngineEventCode.WriteFailed, fan.Descriptor.Id);
+            if (++fan.WriteFailures < _options.MaximumWriteFailures) return;
+            fan.Faulted = true;
+            Raise(EngineEventCode.FanFaulted, fan.Descriptor.Id);
+            Restore(fan);
+        }
     }
 
     private void Drive(Fan fan, DateTimeOffset now, TimeSpan elapsed)
@@ -577,13 +633,14 @@ public sealed class FanEngine : IDisposable
         try
         {
             _hardware.RestoreAutomatic(fan.Descriptor.Id);
-            (fan.Owned, fan.Commanded, fan.RestoreFailureReported) = (false, null, false);
+            (fan.Owned, fan.Commanded, fan.CommandedMode, fan.RestoreFailureReported) = (false, null, null, false);
             fan.ClearStall();
         }
         catch (Exception)
         {
             if (!fan.RestoreFailureReported) Raise(EngineEventCode.RestoreFailed, fan.Descriptor.Id);
             fan.RestoreFailureReported = true;
+            if (fan.Descriptor.HasModes) return;
             try
             {
                 _hardware.SetFanPercent(fan.Descriptor.Id, 100);
@@ -610,7 +667,7 @@ public sealed class FanEngine : IDisposable
                 f.Descriptor, f.Descriptor.ReportsRpm ? reading?.Rpm : null, reading?.Percent,
                 f.Commanded, StateOf(f), f.Stalled,
                 f.ConfirmBy is { } limit ? TimeSpan.FromTicks(Math.Max(0, (limit - now).Ticks)) : null,
-                f.Run is { } run ? new FanRunStatus(run.Kind, run.Progress) : null);
+                f.Run is { } run ? new FanRunStatus(run.Kind, run.Progress) : null, f.CommandedMode ?? reading?.Mode);
         })],
         _critical, _suspended);
 
@@ -619,7 +676,7 @@ public sealed class FanEngine : IDisposable
         if (!fan.Enabled) return FanControlState.ReadOnly;
         if (fan.Faulted) return FanControlState.Faulted;
         if (_suspended) return FanControlState.Firmware;
-        if (_critical) return FanControlState.Critical;
+        if (_critical && fan.Setting is not ModeSetting { Choice: FanMode.Performance }) return FanControlState.Critical;
         if (fan.SafeMode) return FanControlState.SafeMode;
         if (fan.ConfirmBy is not null) return FanControlState.AwaitingConfirmation;
         return fan.Owned ? FanControlState.Controlled : FanControlState.Firmware;

@@ -217,7 +217,7 @@ public sealed class App : Application
         _menu.Items.Add(new NativeMenuItemSeparator());
         if (_service is { CanControl: true, HasPermission: true })
         {
-            foreach (var id in QuickProfiles) Add(Texts.Get("key." + id), () => _service.Apply(id)).ToggleType = MenuItemToggleType.Radio;
+            foreach (var id in _service.SpeedIds) Add(Texts.Get("key." + id), () => _service.Apply(id)).ToggleType = MenuItemToggleType.Radio;
             foreach (var profile in _service.CustomProfiles)
                 Add(profile.Name, () => _service.Apply(profile.Id)).ToggleType = MenuItemToggleType.Radio;
             _menu.Items.Add(new NativeMenuItemSeparator());

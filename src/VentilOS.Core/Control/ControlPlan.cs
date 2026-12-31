@@ -121,6 +121,7 @@ public sealed class ControlSession : IDisposable
 
             _lastTick = now;
             _state = _engine.Tick();
+            FollowModes();
             Collect();
         }
     }
@@ -150,7 +151,7 @@ public sealed class ControlSession : IDisposable
             var result = command switch
             {
                 SetPlan c => Use(c.Plan),
-                TrySetting c => NeedsTest(c.FanId) && c.Setting is not AutomaticSetting ? CommandResult.TestRequired : _engine.Propose(c.FanId, c.Setting),
+                TrySetting c => NeedsTest(c.FanId) && c.Setting is not (AutomaticSetting or ModeSetting) ? CommandResult.TestRequired : _engine.Propose(c.FanId, c.Setting),
                 KeepSetting c => Keep(c.FanId),
                 UndoSetting c => _engine.Discard(c.FanId),
                 StartRun c => _engine.StartRun(c.FanId, c.Kind),
@@ -228,6 +229,15 @@ public sealed class ControlSession : IDisposable
         var result = _engine.Confirm(fanId);
         if (result != CommandResult.Accepted) return result;
         var settings = _engine.ConfirmedSettings();
+        if (settings.GetValueOrDefault(fanId) is ModeSetting)
+        {
+            // Conservarlo es la forma de comprobar los modos en un modelo que nadie había probado.
+            var setups = Plan.Setups.ToDictionary();
+            setups[fanId] = (setups.GetValueOrDefault(fanId) ?? new FanSetup()) with { IsTested = true };
+            Plan = Plan with { Setups = setups };
+        }
+
+        if (FollowModes(always: true)) return result;
         Plan = Plan with
         {
             Profile = new FanProfile(BuiltInProfiles.CustomId, BuiltInProfiles.CustomId,
@@ -235,6 +245,21 @@ public sealed class ControlSession : IDisposable
         };
         _save?.Invoke(Plan);
         return result;
+    }
+
+    /// <summary>Con modos del fabricante, el perfil es el modo que está puesto, aunque se cambie con el teclado.</summary>
+    /// <returns>Falso si este equipo no se controla por modos.</returns>
+    private bool FollowModes(bool always = false)
+    {
+        if (!CanControl || _view.Fans.FirstOrDefault(f => f.HasModes && Plan.ControlledFans.Contains(f.Id)) is not { } fan) return false;
+        var setting = _engine.ConfirmedSettings()[fan.Id];
+        if (!always && (NeedsTest(fan.Id) || setting == (Plan.Profile.Fans.GetValueOrDefault(fan.Id) ?? AutomaticSetting.Instance))) return true;
+        Plan = Plan with
+        {
+            Profile = BuiltInProfiles.Create(_view.Sensors, _view.Fans).FirstOrDefault(p => p.Fans.GetValueOrDefault(fan.Id) == setting) ?? BuiltInProfiles.Automatic,
+        };
+        _save?.Invoke(Plan);
+        return true;
     }
 
     private bool NeedsTest(string fanId) =>
@@ -272,6 +297,7 @@ public sealed class ControlSession : IDisposable
 
         public HardwareSnapshot Read() => inner.Read();
         public void SetFanPercent(string fanId, double percent) => inner.SetFanPercent(fanId, percent);
+        public void SetFanMode(string fanId, FanMode mode) => inner.SetFanMode(fanId, mode);
         public void RestoreAutomatic(string fanId) => inner.RestoreAutomatic(fanId);
     }
 }

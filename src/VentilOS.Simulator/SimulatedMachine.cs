@@ -1,5 +1,6 @@
 using VentilOS.Core.Hardware;
 using VentilOS.Core.Ipc;
+using VentilOS.Core.Laptops;
 using VentilOS.Core.Machine;
 
 namespace VentilOS.Simulator;
@@ -49,6 +50,22 @@ public sealed record SimulatedMachine(
             new("Registro 47", "88 a 48", "Velocidad del ventilador", "Escribe 255"),
             new("Registro 34", "1", "El perfil no explica para qué sirve", "Escribe 0"),
         ]),
+    };
+
+    /// <summary>Laptop que solo cambia entre los modos del fabricante, ya comprobada.</summary>
+    public static SimulatedMachine ModesLaptop { get; } = new(
+        new("LENOVO", "Laptop simulada con modos", "Placa simulada", "SIM-1", FormFactor.Laptop),
+        CommonSensors,
+        [new(LenovoModes.FanId, "Ventilador", FanKind.Fan, true, true, false, 0, HasModes: true)])
+    {
+        Method = LenovoModes.Describe(),
+    };
+
+    /// <summary>La misma, en un modelo que nadie ha comprobado.</summary>
+    public static SimulatedMachine UntestedModesLaptop { get; } = ModesLaptop with
+    {
+        Identity = ModesLaptop.Identity with { Model = "Laptop hermana con modos" },
+        Fans = [ModesLaptop.Fans[0] with { NeedsTest = true }],
     };
 
     /// <summary>Laptop sin método de control conocido.</summary>

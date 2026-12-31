@@ -13,6 +13,7 @@ public sealed class SimulatedHardware(SimulatedMachine machine, SimulatedClock c
         public double Percent = 30;
         public bool Automatic = true;
         public bool Blocked;
+        public FanMode Mode;
     }
 
     private readonly Dictionary<string, FanState> _fans = machine.Fans.ToDictionary(f => f.Id, _ => new FanState());
@@ -75,6 +76,7 @@ public sealed class SimulatedHardware(SimulatedMachine machine, SimulatedClock c
         return new HardwareSnapshot(now, sensors, machine.Fans.ToDictionary(f => f.Id, f =>
         {
             var state = _fans[f.Id];
+            if (f.HasModes) return new FanReading(null, null, state.Mode);
             double rpm = state.Blocked ? 0 : Math.Round(state.Percent / 100 * MaximumRpm);
             return new FanReading(f.ReportsRpm ? rpm : null, Math.Round(state.Percent, 1));
         }));
@@ -88,10 +90,23 @@ public sealed class SimulatedHardware(SimulatedMachine machine, SimulatedClock c
         Writes.Add((fanId, percent));
     }
 
+    public List<FanMode> ModeWrites { get; } = [];
+    public FanMode ModeOf(string fanId) => _fans[fanId].Mode;
+
+    /// <summary>Como si alguien pulsara Fn + Q.</summary>
+    public void PressModeKey(string fanId, FanMode mode) => _fans[fanId].Mode = mode;
+
+    public void SetFanMode(string fanId, FanMode mode)
+    {
+        if (FailWrites) throw new IOException("Fallo de escritura simulado.");
+        _fans[fanId].Mode = mode;
+        ModeWrites.Add(mode);
+    }
+
     public void RestoreAutomatic(string fanId)
     {
         if (FailRestore) throw new IOException("Fallo al restaurar simulado.");
-        _fans[fanId].Automatic = true;
+        (_fans[fanId].Automatic, _fans[fanId].Mode) = (true, FanMode.Automatic);
     }
 
     private void Advance()
@@ -100,7 +115,7 @@ public sealed class SimulatedHardware(SimulatedMachine machine, SimulatedClock c
         for (var seconds = (now - _lastUpdate).TotalSeconds; seconds > 0; seconds--)
         {
             var step = Math.Min(1, seconds);
-            foreach (var fan in _fans.Values.Where(f => f.Automatic)) fan.Percent = Math.Clamp((_cpu - 30) * 1.6, 25, 100);
+            foreach (var fan in _fans.Values.Where(f => f.Automatic)) fan.Percent = Math.Clamp((_cpu - 30) * fan.Mode switch { FanMode.Quiet => 1.1, FanMode.Performance => 2.4, _ => 1.6 }, 25, 100);
 
             var airflow = _fans.Values.Select(f => f.Blocked ? 0 : f.Percent).DefaultIfEmpty(30).Average() / 100;
             _cpu = Approach(_cpu, Ambient + 12 + Load * (0.95 - 0.6 * airflow), step / 12);

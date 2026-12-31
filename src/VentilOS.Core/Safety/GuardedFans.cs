@@ -1,3 +1,5 @@
+using VentilOS.Core.Hardware;
+
 namespace VentilOS.Core.Safety;
 
 /// <summary>Una familia de ventiladores: los de la placa, los de la tarjeta gráfica o los de una laptop.</summary>
@@ -10,6 +12,8 @@ public interface IFanDriver
     bool RestoresFromAnyProcess { get; }
 
     void Set(string fanId, double percent);
+
+    void SetMode(string fanId, FanMode mode) => throw new IOException("Este ventilador no tiene modos.");
 
     void Restore(string fanId);
 }
@@ -65,12 +69,16 @@ public sealed class GuardedFans(Func<string, IFanDriver?> find, IOwnershipLog lo
         }
     }
 
-    public void Set(string fanId, double percent)
+    public void Set(string fanId, double percent) => Take(fanId).Set(fanId, percent);
+
+    public void SetMode(string fanId, FanMode mode) => Take(fanId).SetMode(fanId, mode);
+
+    private IFanDriver Take(string fanId)
     {
         var driver = Require(fanId);
         beforeWrite?.Invoke();
         if (_owned.Add(fanId)) log.Add(fanId);
-        driver.Set(fanId, percent);
+        return driver;
     }
 
     public void Restore(string fanId)

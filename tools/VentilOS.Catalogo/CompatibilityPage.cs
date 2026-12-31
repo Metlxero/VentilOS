@@ -23,11 +23,15 @@ public static class CompatibilityPage
               con ese programa, pero nadie los ha comprobado todavía con {Core.AppInfo.Name}.
             - **Firmware comparado:** no está en ese catálogo, pero su BIOS usa los mismos registros que un modelo que sí
               está. Nadie lo ha probado todavía. Cómo se hace: [AGREGAR-UNA-LAPTOP.md](AGREGAR-UNA-LAPTOP.md).
+            - **Órdenes probadas:** en una laptop real de ese modelo se comprobó que cada modo se pone y se quita. Falta
+              confirmarlo usando {Core.AppInfo.Name} completo. Cómo se hizo: [MODOS-DE-LENOVO.md](MODOS-DE-LENOVO.md).
             - **Sin probar:** debería funcionar, pero no hay ningún reporte.
 
             | Equipo | Estado | Control |
             | --- | --- | --- |
             {string.Join("\n", rows)}
+            | Lenovo Yoga 7 14ITL5 | Órdenes probadas, BIOS F5CN64WW | Sí, por modos |
+            | Otras laptops Lenovo que digan tener esos mismos modos | Sin probar | Sí, por modos. Cada cambio se deshace si no lo conservas |
             | {usable.Length} modelos de laptop, en la lista de abajo | Reportado por la comunidad | Sí, con PawnIO |
             | PC de escritorio con un chip que reconozca LibreHardwareMonitor | Sin probar | Sí, con PawnIO |
             | Tarjetas gráficas NVIDIA y AMD con control de ventilador | Sin probar | Sí |

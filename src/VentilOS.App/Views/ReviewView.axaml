@@ -8,9 +8,9 @@
         <TextBlock Classes="muted" Text="{Binding Machine}"/>
       </StackPanel>
       <StackPanel Spacing="12">
-        <TextBlock Classes="soft" Text="{s:T review.body}"/>
-        <TextBlock Classes="soft" Text="{s:T review.undo}"/>
-        <TextBlock Classes="soft" Text="{s:T review.risk}"/>
+        <TextBlock Classes="soft" Text="{Binding Body}"/>
+        <TextBlock Classes="soft" Text="{Binding Undo}"/>
+        <TextBlock Classes="soft" Text="{Binding Risk}"/>
       </StackPanel>
       <WrapPanel ItemSpacing="8" LineSpacing="8">
         <Button Classes="primary" Content="{s:T review.accept}" Command="{Binding AcceptCommand}" Padding="20,12"/>

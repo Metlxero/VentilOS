@@ -33,12 +33,12 @@ public sealed record CommandMessage(int Version, long Number, ControlCommand Com
 
 /// <summary>
 /// Canal local entre la aplicación y el servicio, en líneas de JSON. La aplicación solo puede pedir
-/// porcentajes por ventilador: no existe ningún mensaje que lleve registros ni direcciones.
+/// porcentajes o modos por ventilador: no existe ningún mensaje que lleve registros ni direcciones.
 /// </summary>
 public static class FeedProtocol
 {
     public const string PipeName = "VentilOS.Control";
-    public const int Version = 2;
+    public const int Version = 3;
     public const int MaximumLine = 2 * 1024 * 1024;
     private const int MaximumItems = 512;
 

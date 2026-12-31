@@ -4,6 +4,8 @@ VentilOS controla el ventilador solo si conoce el modelo exacto. Esta página cu
 
 > La 4430s ya se probó en una laptop real. Cada modelo nuevo empieza como "firmware comparado" y solo pasa a "probado" cuando alguien confirma que sube, baja, vuelve a automático y ahí reacciona al calor.
 
+Si tu laptop es Lenovo y cambia de modo con Fn + Q, mira antes [Modos de Lenovo](MODOS-DE-LENOVO.md): no necesita un perfil.
+
 ## Por qué no basta con que se parezca
 
 Cada laptop tiene un chip que mueve el ventilador, y cada fabricante guarda la velocidad en un sitio distinto de ese chip. Escribir en el sitio equivocado puede cambiar otra cosa, como la carga de la batería. Por eso un modelo parecido se queda en solo lectura hasta comprobarlo.

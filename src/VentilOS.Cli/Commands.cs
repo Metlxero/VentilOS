@@ -57,7 +57,7 @@ public static class Commands
         }
 
         var sensors = control.Engine.Sensors.Select(s => new { s.Sensor.Name, Kind = s.Sensor.Kind.ToString(), s.Value, Health = s.Health.ToString() });
-        var fans = control.Engine.Fans.Select(f => new { f.Fan.Name, f.Rpm, f.Percent, State = f.State.ToString() });
+        var fans = control.Engine.Fans.Select(f => new { f.Fan.Name, f.Rpm, f.Percent, State = f.State.ToString(), Mode = f.Mode?.ToString() });
         if (args.Length == 2)
         {
             await output.WriteLineAsync(JsonSerializer.Serialize(new { Profile = control.Plan.Profile.Id, Sensors = sensors, Fans = fans }, Json));
@@ -66,7 +66,7 @@ public static class Commands
 
         static string Number(double? value) => value?.ToString("0.#", CultureInfo.InvariantCulture) ?? "sin dato";
         foreach (var sensor in sensors) await output.WriteLineAsync($"{sensor.Name}: {Number(sensor.Value)}");
-        foreach (var fan in fans) await output.WriteLineAsync($"{fan.Name}: {Number(fan.Rpm)} RPM, {Number(fan.Percent)} %");
+        foreach (var fan in fans) await output.WriteLineAsync($"{fan.Name}: {(fan.Mode is null ? $"{Number(fan.Rpm)} RPM, {Number(fan.Percent)} %" : $"modo {fan.Mode}")}");
         return 0;
     }
 
@@ -80,7 +80,20 @@ public static class Commands
         }
 
         var profile = id == BuiltInProfiles.AutomaticId ? BuiltInProfiles.Automatic
-            : BuiltInProfiles.Create(report.Sensors, [.. control.Engine.Fans.Select(f => f.Fan)]).First(p => p.Id == id);
+            : BuiltInProfiles.Create(report.Sensors, [.. control.Engine.Fans.Select(f => f.Fan)]).FirstOrDefault(p => p.Id == id);
+        if (profile is null)
+        {
+            await error.WriteLineAsync("Esta laptop solo tiene automático, silencio y fuerte.");
+            return 3;
+        }
+
+        if (id != BuiltInProfiles.AutomaticId && control.Engine.Fans.Any(f => f.Fan is { HasModes: true, NeedsTest: true }
+                && control.Plan.Setups.GetValueOrDefault(f.Fan.Id) is not { IsTested: true }))
+        {
+            await error.WriteLineAsync("Primero prueba un modo desde el programa y consérvalo.");
+            return 3;
+        }
+
         var number = client.Send(new SetPlan(control.Plan with { Profile = profile }));
         if (number is null || !await Until(() => client.State.Reply?.Number >= number, limit))
         {

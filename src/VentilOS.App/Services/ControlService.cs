@@ -77,13 +77,22 @@ public sealed class ControlService : IDisposable
 
     /// <summary>Primer ventilador con permiso que aún no se comprobó que responde.</summary>
     public FanDescriptor? UntestedFan => Fans.FirstOrDefault(f =>
-        Config.ControlledFans.Contains(f.Id) && NeedsTest(f.Id));
+        Config.ControlledFans.Contains(f.Id) && !f.HasModes && NeedsTest(f.Id));
+
+    /// <summary>Laptop que solo cambia entre los modos del fabricante.</summary>
+    public bool UsesModes => ControllableFans is { Count: > 0 } fans && fans.All(f => f.HasModes);
+
+    /// <summary>Nadie ha conservado todavía un modo en este modelo: cada cambio se prueba y se deshace solo.</summary>
+    public bool MustTryModes => UsesModes && NeedsTest(ControllableFans[0].Id);
+
+    /// <summary>Velocidades listas que admite este equipo, de la más tranquila a la más fuerte.</summary>
+    public IReadOnlyList<string> SpeedIds => [AutomaticId, .. _builtIn.Select(p => p.Id)];
 
     public bool NeedsTest(string fanId) =>
         Fans.Any(f => f.Id == fanId && f.NeedsTest) && Plan.Setups.GetValueOrDefault(fanId) is not { IsTested: true };
 
     /// <summary>Hay algún ventilador que ya obedece las teclas de velocidad.</summary>
-    public bool HasReadyFan => Config.ControlledFans.Any(id => Fans.Any(f => f.Id == id) && !NeedsTest(id));
+    public bool HasReadyFan => Config.ControlledFans.Any(id => Fans.Any(f => f.Id == id && (f.HasModes || !NeedsTest(id))));
 
     public event Action? Updated;
 
@@ -165,7 +174,9 @@ public sealed class ControlService : IDisposable
 
     public void Apply(string profileId)
     {
-        if (Find(profileId) is not null) SendPlan(Config.ControlledFans, profileId);
+        if (Find(profileId) is not { } profile) return;
+        if (MustTryModes && profile.Fans.GetValueOrDefault(ControllableFans[0].Id) is ModeSetting mode) Try(ControllableFans[0].Id, mode);
+        else SendPlan(Config.ControlledFans, profileId);
     }
 
     public void Try(string fanId, FanSetting setting) => Send(new TrySetting(fanId, setting));
@@ -276,7 +287,9 @@ public sealed class ControlService : IDisposable
         var catalog = new ModelCatalog([
             new CatalogEntry(SimulatedMachine.Laptop.Identity.Model, "Simulador", "Simulador", ProfileTrust.Untested, CanRestore: true),
         ]);
-        var support = catalog.Evaluate(scenario.Detect(), scenario.Fans.Any(f => f is { IsControllable: true, CanRestore: true }));
+        var modes = scenario.Fans.FirstOrDefault(f => f.HasModes);
+        var support = catalog.Evaluate(scenario.Detect(), scenario.Fans.Any(f => f is { IsControllable: true, CanRestore: true }), modes is not null);
+        if (modes is { NeedsTest: true }) support = support with { Reason = SupportReason.VendorMethodUntested };
         Report = new HardwareReport("simulador", scenario.Identity, true, support, scenario.Method, scenario.Sensors, scenario.Fans, false, [], []);
         Config = Config.ForMachine(scenario.Identity);
         _session = new ControlSession(Simulation, _clock, support.Level == SupportLevel.ControlAvailable, new ControlPlan

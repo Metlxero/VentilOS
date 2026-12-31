@@ -123,6 +123,18 @@ public static class Texts
         ["key.gaming.about"] = ("Enfría más. Va bien para jugar o editar video.", "Cools more. Good for gaming or video editing."),
         ["key.maximum.about"] = ("Enfría todo lo posible. Es lo más ruidoso.", "Cools as much as possible. This is the loudest."),
 
+        ["key.silent.about.modes"] = ("Menos ruido. A cambio, la computadora puede ir algo más lenta.", "Less noise. In return, the computer may run a bit slower."),
+        ["key.gaming.about.modes"] = ("Más fuerza para trabajos pesados. También hace más ruido.", "More power for heavy work. It's also louder."),
+        ["home.modes"] = (
+            "Esta laptop trae tres modos de fábrica, los mismos de Fn + Q. No permite fijar una velocidad exacta.",
+            "This laptop has three factory modes, the same ones as Fn + Q. It doesn't allow setting an exact speed."),
+        ["home.modes.untested"] = (
+            "Tu laptop dice tener estos modos, pero nadie los ha probado en tu modelo. Elige uno: si todo va bien, pulsa Conservar. Si no, se deshace solo en 15 segundos.",
+            "Your laptop says it has these modes, but nobody has tried them on your model. Pick one: if all goes well, press Keep. If not, it's undone in 15 seconds."),
+        ["fan.mode.automatic"] = ("El ventilador está en automático", "The fan is on automatic"),
+        ["fan.mode.quiet"] = ("El ventilador está en silencio", "The fan is on quiet"),
+        ["fan.mode.performance"] = ("El ventilador está en fuerte", "The fan is on strong"),
+
         ["level.cool"] = ("Fresco", "Cool"),
         ["level.warm"] = ("Algo caliente", "Warm"),
         ["level.hot"] = ("Muy caliente", "Very hot"),
@@ -138,6 +150,14 @@ public static class Texts
         ["alert.critical.body"] = (
             "Los ventiladores van al máximo hasta que baje la temperatura. Cierra los programas pesados y revisa que las rejillas de aire estén libres.",
             "The fans will run at full speed until it cools down. Close heavy programs and check that the air vents are clear."),
+        ["alert.hot.title"] = ("Demasiado calor", "Too hot"),
+        ["alert.hot.body"] = (
+            "Cierra los programas pesados y revisa que las rejillas de aire estén libres.",
+            "Close heavy programs and check that the air vents are clear."),
+        ["alert.hot.modes.title"] = ("Demasiado calor", "Too hot"),
+        ["alert.hot.modes.body"] = (
+            "Silencio queda en pausa hasta que baje la temperatura. Cierra los programas pesados y revisa que las rejillas de aire estén libres.",
+            "Quiet is paused until it cools down. Close heavy programs and check that the air vents are clear."),
         ["alert.stalled.title"] = ("Un ventilador no gira", "A fan isn't spinning"),
         ["alert.stalled.body"] = (
             "{0} está detenido. Apaga la computadora y revisa que nada lo trabe.",
@@ -316,6 +336,9 @@ public static class Texts
 
         ["support.desktop"] = ("Se puede cambiar la velocidad de sus ventiladores.", "Its fan speed can be changed."),
         ["support.laptop"] = ("Modelo reconocido. Se puede cambiar la velocidad del ventilador.", "Recognized model. Its fan speed can be changed."),
+        ["support.modes.untested"] = (
+            "Tu laptop dice tener modos de ventilador. Puedes probarlos, aunque nadie lo ha hecho aún en este modelo.",
+            "Your laptop says it has fan modes. You can try them, although nobody has on this model yet."),
         ["support.notincatalog"] = ("Este modelo todavía no está en la lista de laptops compatibles.", "This model isn't on the list of supported laptops yet."),
         ["support.unknown"] = ("La computadora no informa su modelo, así que no se puede comprobar si es compatible.", "The computer doesn't report its model, so support can't be checked."),
         ["support.unsafe"] = ("Hay datos de este modelo, pero no son lo bastante seguros para usarlos.", "There is data for this model, but it isn't safe enough to use."),
@@ -356,6 +379,21 @@ public static class Texts
         ["review.risk"] = (
             "Nadie lo ha probado aún con este programa en tu modelo. Si Windows se congela por completo, el ventilador puede quedarse en su última velocidad hasta apagar.",
             "Nobody has tried it with this program on your model yet. If Windows freezes completely, the fan may stay at its last speed until you turn it off."),
+        ["review.risk.tested"] = (
+            "Alguien ya lo probó en este mismo modelo. Si Windows se congela por completo, el ventilador puede quedarse en su última velocidad hasta apagar.",
+            "Someone has already tried it on this same model. If Windows freezes completely, the fan may stay at its last speed until you turn it off."),
+        ["review.body.modes"] = (
+            "El programa le pide a tu laptop uno de los tres modos que trae de fábrica, los mismos que cambias con Fn + Q.",
+            "The program asks your laptop for one of its three factory modes, the same ones you switch with Fn + Q."),
+        ["review.undo.modes"] = (
+            "No se toca el BIOS. Puedes volver a Automático cuando quieras, y el programa también lo hace al cerrarse.",
+            "The BIOS isn't touched. You can go back to Automatic any time, and the program also does so when it stops."),
+        ["review.risk.modes"] = (
+            "Ya se probó en este mismo modelo. En los tres modos, la velocidad y la temperatura las sigue cuidando tu laptop.",
+            "It has been tried on this same model. In all three modes, your laptop still looks after the speed and the temperature."),
+        ["review.risk.modes.untested"] = (
+            "Nadie lo ha probado aún en tu modelo. Tu laptop dice que tiene estos modos, y cada cambio se deshace en 15 segundos si no lo conservas.",
+            "Nobody has tried it on your model yet. Your laptop says it has these modes, and each change is undone in 15 seconds unless you keep it."),
         ["review.accept"] = ("Aceptar y probar", "Accept and test"),
         ["review.back"] = ("Volver", "Go back"),
         ["review.details"] = ("Qué se escribe exactamente", "What exactly is written"),
@@ -366,6 +404,7 @@ public static class Texts
         ["refusal.test"] = ("Primero hay que comprobar ese ventilador en Inicio.", "That fan needs to be checked on Home first."),
         ["refusal.sensor"] = ("Ese ajuste usa un sensor que ya no está. Tus ventiladores siguen como estaban.", "That setting uses a sensor that's gone. Your fans stay as they were."),
         ["refusal.other"] = ("No se pudo hacer ese cambio. Tus ventiladores siguen como estaban.", "That change couldn't be made. Your fans stay as they were."),
+        ["details.modes"] = ("Esta laptop se controla por modos. Elígelos en Inicio.", "This laptop is controlled by modes. Pick them on Home."),
         ["details.needstest"] = ("Falta comprobar que responde. Haz la prueba en Inicio.", "It still needs a check. Run the test on Home."),
         ["details.ispump"] = ("Es una bomba de refrigeración líquida", "It's a liquid cooling pump"),
         ["details.identify"] = ("Identificar", "Identify"),
@@ -388,6 +427,8 @@ public static class Texts
         ["sim.fault"] = ("Falla", "Fault"),
         ["sim.desktop"] = ("PC", "Desktop"),
         ["sim.laptop"] = ("Laptop compatible", "Supported laptop"),
+        ["sim.modes"] = ("Laptop con modos", "Laptop with modes"),
+        ["sim.modes.untested"] = ("Laptop con modos, sin probar", "Laptop with modes, untested"),
         ["sim.locked"] = ("Laptop no compatible", "Unsupported laptop"),
         ["sim.worst"] = ("Caso extremo", "Worst case"),
         ["sim.empty"] = ("Sin sensores", "No sensors"),

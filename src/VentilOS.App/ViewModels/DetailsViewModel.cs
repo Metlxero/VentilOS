@@ -83,6 +83,7 @@ public sealed partial class FanEditor : ObservableObject
     {
         { IsControllable: true, CanRestore: false } => Texts.Get("details.norestore"),
         _ when !CanControl => Texts.Get("details.readonly"),
+        { HasModes: true } => Texts.Get("details.modes"),
         { Kind: FanKind.Pump } => Texts.Get("details.pump"),
         _ => null,
     };
@@ -121,8 +122,8 @@ public sealed partial class FanEditor : ObservableObject
     public string LimitText => $"{Limit:0} °C";
 
     /// <summary>Se puede ajustar: hay permiso y ya se comprobó que responde.</summary>
-    public bool CanAdjust => IsAllowed && !_service.NeedsTest(_fan.Id);
-    public bool NeedsTest => IsAllowed && _service.NeedsTest(_fan.Id);
+    public bool CanAdjust => IsAllowed && !_fan.HasModes && !_service.NeedsTest(_fan.Id);
+    public bool NeedsTest => IsAllowed && !_fan.HasModes && _service.NeedsTest(_fan.Id);
     public bool CanMeasure => CanAdjust && _fan is { ReportsRpm: true, Kind: not FanKind.Pump };
     public string? MeasuredText => _service.Plan.Setups.GetValueOrDefault(_fan.Id)?.Measurement is { } m
         ? Texts.Format("details.measured", Wording.Number(m.StartPercent), Wording.Number(m.MaximumRpm)) : null;
@@ -257,7 +258,7 @@ public sealed partial class DetailsViewModel : ObservableObject
     public bool HasFans => Fans.Count > 0;
     public bool HasNoFans => !HasFans;
     public bool HasNoSensors => _sensors.Count == 0;
-    public bool CanUseProfiles => _service is { CanControl: true, HasPermission: true };
+    public bool CanUseProfiles => _service is { CanControl: true, HasPermission: true, UsesModes: false };
 
     [ObservableProperty] public partial FanEditor? SelectedFan { get; set; }
     [ObservableProperty] public partial IReadOnlyList<ProfileChoice> Profiles { get; set; } = [];
@@ -299,8 +300,7 @@ public sealed partial class DetailsViewModel : ObservableObject
     private void LoadProfiles()
     {
         _loading = true;
-        string[] builtIn = [ControlService.AutomaticId, BuiltInProfiles.SilentId, BuiltInProfiles.BalancedId, BuiltInProfiles.GamingId, BuiltInProfiles.MaximumId];
-        var choices = builtIn.Select(id => new ProfileChoice(id, Texts.Get("key." + id), false)).ToList();
+        var choices = _service.SpeedIds.Select(id => new ProfileChoice(id, Texts.Get("key." + id), false)).ToList();
         if (_service.Config.ActiveProfileId == ControlService.CustomId)
             choices.Add(new(ControlService.CustomId, Texts.Get("details.custom"), false));
         choices.AddRange(_service.CustomProfiles.Select(p => new ProfileChoice(p.Id, p.Name, true)));

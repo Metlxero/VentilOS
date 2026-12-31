@@ -25,7 +25,7 @@ public static class ReportText
         text.AppendLine().AppendLine("Sensores");
         foreach (var s in state.Sensors) text.AppendLine($"- {s.Sensor.Name} ({s.Sensor.Kind}): {Value(s.Value)}, {s.Health}");
         text.AppendLine().AppendLine("Ventiladores");
-        foreach (var f in state.Fans) text.AppendLine($"- {f.Fan.Name}: {Value(f.Rpm)} RPM, {Value(f.Percent)} %, {f.State}, controlable: {(f.Fan.IsControllable ? "sí" : "no")}");
+        foreach (var f in state.Fans) text.AppendLine($"- {f.Fan.Name}: {Value(f.Rpm)} RPM, {Value(f.Percent)} %{(f.Mode is { } mode ? $", modo {mode}" : "")}, {f.State}, controlable: {(f.Fan.IsControllable ? "sí" : "no")}");
         text.AppendLine().AppendLine("Detalles");
         foreach (var note in report.Notes) text.AppendLine($"- {note}");
         return text.ToString();

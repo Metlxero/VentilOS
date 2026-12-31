@@ -50,6 +50,7 @@ public static class Wording
     {
         SupportReason.DesktopController => "support.desktop",
         SupportReason.VendorMethod or SupportReason.ExactProfile => "support.laptop",
+        SupportReason.VendorMethodUntested => "support.modes.untested",
         SupportReason.ModelNotInCatalog => "support.notincatalog",
         SupportReason.ModelUnknown => "support.unknown",
         SupportReason.ProfileNotConfirmed => "support.notconfirmed",

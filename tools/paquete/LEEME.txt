@@ -3,8 +3,8 @@ VentilOS para Windows 10 y 11 de 64 bits. Versión beta.
 Muestra temperaturas y velocidad de los ventiladores. En los equipos compatibles también
 permite cambiarla, después de explicarte qué hará y pedirte permiso.
 
-EL CONTROL SE HA PROBADO EN UNA SOLA LAPTOP REAL, una HP ProBook 4430s. En otros equipos,
-úsalo al principio solo para mirar.
+EL CONTROL SE HA PROBADO EN UNA HP ProBook 4430s. En una Lenovo Yoga 7 14ITL5 se probaron las
+órdenes de sus tres modos. En otros equipos, úsalo al principio solo para mirar.
 
 PARA EMPEZAR
 1. Abre VentilOS desde el menú Inicio.

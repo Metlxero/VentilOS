@@ -27,7 +27,7 @@ public sealed partial class AutomationViewModel : ObservableObject
         _service = service;
         Kinds = [new(RuleKind.Program, Texts.Get("rule.program")), new(RuleKind.Hours, Texts.Get("rule.hours")), new(RuleKind.Battery, Texts.Get("rule.battery"))];
         Kind = Kinds[0];
-        string[] ids = [BuiltInProfiles.SilentId, BuiltInProfiles.BalancedId, BuiltInProfiles.GamingId, BuiltInProfiles.MaximumId, BuiltInProfiles.AutomaticId];
+        string[] ids = [.. service.SpeedIds.Where(id => id != ControlService.AutomaticId), ControlService.AutomaticId];
         Profiles = [.. ids.Concat(service.CustomProfiles.Select(p => p.Id)).Select(id => new Choice<string>(id, service.ProfileName(id)))];
         Profile = Profiles[0];
         Hours = [.. Enumerable.Range(0, 24).Select(h => new Choice<int>(h, new TimeOnly(h, 0).ToString("t", Texts.Culture)))];
