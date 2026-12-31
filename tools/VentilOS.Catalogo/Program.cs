@@ -9,12 +9,21 @@ switch (args)
     case ["importar", var folder, var version, var source, var output]:
     {
         var (profiles, skipped) = Importer.Import(folder);
-        var catalog = new LaptopCatalog(int.Parse(version), source, "GPL-3.0", profiles);
+        var catalog = OwnProfiles.AddTo(new LaptopCatalog(int.Parse(version), source, "GPL-3.0", profiles));
         File.WriteAllText(output, catalog.Write());
         _ = LaptopCatalog.Read(File.ReadAllText(output));
         Console.WriteLine($"{profiles.Count} perfiles. Se pueden usar {profiles.Count(p => p.CanRestore && !p.NeedsReview)}; "
             + $"{profiles.Count(p => p.NeedsReview)} por revisar y {profiles.Count(p => !p.CanRestore)} sin forma segura de deshacer.");
         foreach (var line in skipped) Console.WriteLine($"Fuera: {line}");
+        return 0;
+    }
+
+    // Vuelve a poner los perfiles de propios.json sin importar NBFC-Linux otra vez.
+    case ["propios", var version, var file]:
+    {
+        var catalog = OwnProfiles.AddTo(LaptopCatalog.Read(File.ReadAllText(file)) with { Version = int.Parse(version) });
+        File.WriteAllText(file, catalog.Write());
+        _ = LaptopCatalog.Read(File.ReadAllText(file));
         return 0;
     }
 
@@ -54,6 +63,6 @@ switch (args)
         return 0;
 
     default:
-        Console.Error.WriteLine("importar <carpeta share/nbfc> <AAAAMMDD> <origen> <salida> | clave <archivo> | firmar <archivo> <clave> | manifiesto <versión> <instalador> <salida> | pagina <salida>");
+        Console.Error.WriteLine("importar <carpeta share/nbfc> <AAAAMMDD> <origen> <salida> | propios <AAAAMMDD> <catálogo> | clave <archivo> | firmar <archivo> <clave> | manifiesto <versión> <instalador> <salida> | pagina <salida>");
         return 1;
 }

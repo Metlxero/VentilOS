@@ -25,6 +25,8 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
     /// <summary>Sin medir el ventilador, una velocidad que casi cualquiera mantiene girando.</summary>
     private static readonly TimeSpan IdentifyAgain = TimeSpan.FromSeconds(30);
     private const double BoardFloor = 30, LaptopFloor = 25;
+    /// <summary>Zona, temperatura, velocidad leída y velocidad pedida en las HP con chip KBC1126 y parecidos.</summary>
+    private static readonly string[] FanFields = ["CRZN", "TEMP", "FRDC", "FTGC"];
 
     private readonly Lock _gate = new();
     private readonly TimeProvider _clock;
@@ -35,6 +37,7 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
     private LaptopCatalog _catalog;
     private EcBus? _bus;
     private EcFans? _laptop;
+    private readonly AcpiTable? _firmware;
     private SupportReport _support = null!;
     private bool _identified;
     private DateTimeOffset _nextTry;
@@ -63,6 +66,7 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         _seenSpinning.UnionWith(known);
         Machine = new WindowsMachine().Detect();
         _isHp = Vendors.Normalize(Machine.Manufacturer) == "HP";
+        _firmware = Machine.FormFactor == FormFactor.Laptop ? Firmware.ReadDsdt() : null;
         _guard = new GuardedFans(id => _laptop?.Has(id) == true ? _laptop : _board.Has(id) ? _board : _gpu.Has(id) ? _gpu : null, new OwnershipLog(), beforeWrite);
     }
 
@@ -257,8 +261,15 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
 
         try
         {
+            var profile = _catalog.Find(entry)!;
+            if (profile.Firmware is { } expected && _firmware is not null && !Agrees(expected, _firmware.Registers([.. expected.Keys])))
+            {
+                _support = ReadOnly(SupportReason.ProfileNotConfirmed);
+                return;
+            }
+
             _bus = new EcBus();
-            var fans = new EcFans(_catalog.Find(entry)!, _bus);
+            var fans = new EcFans(profile, _bus);
             // Tras un cierre inesperado el chip sigue en manual: primero hay que soltarlo, no dudar del perfil.
             var left = new OwnershipLog().Read().Any(fans.Has);
             if (left || fans.LooksRight()) _laptop = fans;
@@ -272,6 +283,9 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
 
         if (_laptop is null) _support = ReadOnly(SupportReason.ProfileNotConfirmed);
     }
+
+    private static bool Agrees(IReadOnlyDictionary<string, byte> expected, IReadOnlyDictionary<string, byte>? found) =>
+        found is not null && expected.All(e => found[e.Key] == e.Value);
 
     private void PollLaptop(DateTimeOffset now)
     {
@@ -294,8 +308,8 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         {
             var id = EcFans.IdOf(i);
             fans.Add(new FanDescriptor(id, _laptop.Profile.Fans.Count == 1 ? "Ventilador" : $"Ventilador {i + 1}", FanKind.Fan,
-                IsControllable: true, CanRestore: true, ReportsRpm: rpm is not null, MinimumSafePercent: LaptopFloor, NeedsTest: true));
-            speeds[id] = new FanReading(rpm is not null && now - _hpReceived < 4 * VendorEvery ? rpm[i].Rpm : null, _laptop.PercentOf(i));
+                IsControllable: true, CanRestore: true, ReportsRpm: rpm is not null || _laptop.Profile.Fans[i].RpmDividend is not null, MinimumSafePercent: LaptopFloor, NeedsTest: true));
+            speeds[id] = new FanReading(_laptop.RpmOf(i) ?? (rpm is not null && now - _hpReceived < 4 * VendorEvery ? rpm[i].Rpm : null), _laptop.PercentOf(i));
         }
     }
 
@@ -394,6 +408,7 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         [
             $"PawnIO: {_driver ?? "no instalado"}",
             $"Catálogo de laptops: {_catalog.Version}, {_catalog.Source}",
+            .. Machine.FormFactor == FormFactor.Laptop ? [FirmwareNote()] : Array.Empty<string>(),
             .. hardware.Select(h => $"Componente: {h.HardwareType}, {h.Name}"),
             .. _errors.Select(e => $"Error al leer {e.Key}: {e.Value}"),
             .. raw.Where(r => r.Kind == ReadingKind.Control).Select(r => $"Control: {r.Device}, {r.Index}, {r.Name}"),
@@ -403,6 +418,11 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
                 $"HP WMI: {r.Name}, tipo {r.SensorType}, estado {r.Status}, unidad {r.Units}, factor {r.Modifier}, valor {r.Reading}") : [],
         ];
     }
+
+    /// <summary>Con esto se puede confirmar si otra laptop usa los mismos registros que una conocida.</summary>
+    private string FirmwareNote() => _firmware is null ? "Firmware: Windows no entregó la tabla DSDT"
+        : $"Firmware: DSDT {_firmware.Id}, " + (_firmware.Registers(FanFields) is { } found
+            ? string.Join(", ", found.Select(f => $"{f.Key} {f.Value}")) : "sin campos de ventilador conocidos");
 
     private static RawSensor Describe(IHardware hardware, ISensor sensor) => new(Device(hardware.HardwareType), hardware.Identifier.ToString(),
         hardware.Name, Reading(sensor.SensorType), sensor.Index, sensor.Name, sensor.Identifier.ToString());

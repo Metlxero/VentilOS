@@ -3,6 +3,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="propios.json" LogicalName="propios.json" />
     <ProjectReference Include="..\..\src\VentilOS.Core\VentilOS.Core.csproj" />
   </ItemGroup>
 </Project>

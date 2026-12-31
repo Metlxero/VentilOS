@@ -15,7 +15,7 @@ Muestra las temperaturas y las RPM de tu computadora con Windows 10 u 11, y te d
 
 El programa reconoce la marca y el modelo al instalarse y dice qué se puede hacer.
 
-- **Laptops:** solo controla el modelo exacto que esté en el catálogo. Un modelo parecido no basta. Lista en [docs/COMPATIBILIDAD.md](docs/COMPATIBILIDAD.md).
+- **Laptops:** solo controla el modelo exacto que esté en el catálogo. Un modelo parecido no basta. Lista en [docs/COMPATIBILIDAD.md](docs/COMPATIBILIDAD.md). Si falta el tuyo, así se [agrega una laptop](docs/AGREGAR-UNA-LAPTOP.md).
 - **PC de escritorio:** depende del chip de la placa.
 - **Las demás:** temperaturas y RPM, sin control.
 

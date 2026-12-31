@@ -15,6 +15,18 @@ public sealed record EcFan(
     string Name, byte ReadRegister, byte WriteRegister, bool ReadsWord, bool WritesWord,
     int Slowest, int Fastest, int SlowestRead, int FastestRead, int? Reset, IReadOnlyList<EcOverride> Overrides)
 {
+    private const double FewestRpm = 500, MostRpm = 9000;
+
+    /// <summary>El chip guarda el tiempo entre vueltas: RPM = este número / valor leído. Null si no se conoce la fórmula.</summary>
+    public int? RpmDividend { get; init; }
+
+    /// <returns>Null si el chip no informa RPM. Con 255 el contador se agotó: el ventilador está detenido.</returns>
+    public double? ToRpm(int value) =>
+        RpmDividend is not { } dividend || value <= 0 ? null : value >= byte.MaxValue ? 0 : Math.Round((double)dividend / value);
+
+    /// <summary>El valor leído puede ser una velocidad de este ventilador.</summary>
+    public bool CouldBe(int value) => ToPercent(value) is not null || value == Reset || ToRpm(value) is >= FewestRpm and <= MostRpm;
+
     public int ToValue(double percent) =>
         Overrides.FirstOrDefault(o => o.Writing && Math.Abs(o.Percent - percent) < 0.06)?.Value
         ?? (int)Math.Round(Slowest + (Fastest - Slowest) * Math.Clamp(percent, 0, 100) / 100, MidpointRounding.AwayFromZero);
@@ -41,6 +53,12 @@ public sealed record LaptopProfile(
     string Model, IReadOnlyList<string> Names, string Author, int PollMilliseconds, bool NeedsReview,
     IReadOnlyList<EcFan> Fans, IReadOnlyList<EcWrite> Writes)
 {
+    /// <summary>
+    /// Registro de cada campo en la tabla DSDT del fabricante. Si está, el equipo tiene que decir lo mismo
+    /// para poder usar el perfil.
+    /// </summary>
+    public IReadOnlyDictionary<string, byte>? Firmware { get; init; }
+
     /// <summary>
     /// Se sabe deshacer todo: cada registro tiene valor de vuelta. Un ventilador sin el suyo solo vale si el
     /// perfil cambia un modo manual que sí se devuelve.
@@ -89,7 +107,8 @@ public sealed record LaptopProfile(
     {
         bool Bad(int value, bool word) => value < 0 || value > (word ? ushort.MaxValue : byte.MaxValue);
         if (string.IsNullOrWhiteSpace(Model) || Names.Count == 0 || Names.Any(string.IsNullOrWhiteSpace) || Fans.Count is 0 or > 8 || Writes.Count > 32
-            || Fans.Any(f => f.Slowest == f.Fastest || f.SlowestRead == f.FastestRead || Bad(f.Slowest, f.WritesWord) || Bad(f.Fastest, f.WritesWord)
+            || Firmware is { Count: 0 }
+            || Fans.Any(f => f.RpmDividend is <= 0 || (f.RpmDividend is not null && f.ReadsWord) || f.Slowest == f.Fastest || f.SlowestRead == f.FastestRead || Bad(f.Slowest, f.WritesWord) || Bad(f.Fastest, f.WritesWord)
                 || Bad(f.SlowestRead, true) || Bad(f.FastestRead, true) || Bad(f.Reset ?? 0, f.WritesWord) || (f.WritesWord && f.WriteRegister == 255)
                 || (f.ReadsWord && f.ReadRegister == 255) || f.Overrides.Any(o => (o.Writing && Bad(o.Value, f.WritesWord)) || o.Percent is < 0 or > 100)))
             throw new InvalidDataException($"El perfil de {Model} no es válido.");

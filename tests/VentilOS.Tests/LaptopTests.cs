@@ -102,6 +102,60 @@ public class LaptopTests
     }
 
     [Fact]
+    public void Probook_4430s_reads_rpm_without_writing_and_uses_the_values_shown()
+    {
+        var profile = Profile("HP ProBook 4430s");
+        var chip = new FakeChip();
+        var fans = new EcFans(profile, new EmbeddedController(chip));
+        // En automático puede girar más despacio que el mínimo del perfil: es normal y no lo descarta.
+        chip.Registers[46] = 128;
+        Assert.True(fans.LooksRight());
+        fans.Poll(DateTimeOffset.UnixEpoch.AddYears(50));
+        Assert.Equal(1920, fans.RpmOf(0));
+        Assert.Null(fans.PercentOf(0));
+        Assert.Empty(chip.Writes);
+
+        fans.Set(EcFans.IdOf(0), 100);
+        Assert.Equal([(34, 1), (38, 28), (47, 48)], chip.Writes);
+        chip.Writes.Clear();
+        fans.Restore(EcFans.IdOf(0));
+        Assert.Equal([(34, 1), (38, 0), (47, 255)], chip.Writes);
+    }
+
+    [Theory]
+    [InlineData(48, 5120d)]
+    [InlineData(88, 2793d)]
+    [InlineData(255, 0d)]
+    [InlineData(0, null)]
+    public void Rpm_uses_the_formula_in_the_firmware(int value, double? rpm) => Assert.Equal(rpm, Profile("HP ProBook 4430s").Fans[0].ToRpm(value));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(12)]
+    public void Impossible_speed_means_the_profile_does_not_fit(byte value)
+    {
+        var chip = new FakeChip();
+        chip.Registers[46] = value;
+        Assert.False(new EcFans(Profile("HP ProBook 4430s"), new EmbeddedController(chip)).LooksRight());
+    }
+
+    [Fact]
+    public void Only_compared_models_are_added_to_the_original_catalog()
+    {
+        var own = Assert.Single(Catalog.Profiles, p => p.Firmware is not null);
+        Assert.Equal("HP ProBook 4430s", own.Model);
+        var sibling = Profile("HP ProBook 4530s");
+        Assert.Equal(sibling.Writes, own.Writes);
+        Assert.Equal((sibling.Fans[0].WriteRegister, sibling.Fans[0].Slowest, sibling.Fans[0].Fastest, sibling.Fans[0].Reset),
+            (own.Fans[0].WriteRegister, own.Fans[0].Slowest, own.Fans[0].Fastest, own.Fans[0].Reset));
+        // Lo que se comparó en el firmware es lo que se usa.
+        Assert.Equal(own.Fans[0].ReadRegister, own.Firmware!["FRDC"]);
+        Assert.Equal(own.Fans[0].WriteRegister, own.Firmware["FTGC"]);
+        Assert.Equal(own.Writes.Select(w => w.Register), [own.Firmware["CRZN"], own.Firmware["TEMP"]]);
+        Assert.Equal(Catalog.Write(), OwnProfiles.AddTo(Catalog).Write());
+    }
+
+    [Fact]
     public void Uncommanded_fan_goes_to_full_speed_while_another_is_controlled()
     {
         var profile = Catalog.Profiles.First(p => p is { CanRestore: true, NeedsReview: false, Fans.Count: 2 } && p.Fans[0].WriteRegister != p.Fans[1].WriteRegister);
@@ -155,6 +209,8 @@ public class LaptopTests
 
     [Theory]
     [InlineData("Hewlett-Packard", "HP ProBook 4530s", SupportReason.ExactProfile)]
+    [InlineData("Hewlett-Packard", "HP ProBook 4430s", SupportReason.ExactProfile)]
+    [InlineData("Hewlett-Packard", "HP ProBook 4330s", SupportReason.ModelNotInCatalog)]
     [InlineData("ASUSTeK COMPUTER INC.", "UX31A", SupportReason.ExactProfile)]
     [InlineData("LENOVO", "ThinkPad T490", SupportReason.ExactProfile)]
     [InlineData("Acer", "AOA110", SupportReason.ExactProfile)]

@@ -5,12 +5,15 @@ Esta página se genera con `tools/VentilOS.Catalogo`. No la edites a mano.
 - **Probado:** alguien del proyecto lo comprobó con VentilOS en ese equipo.
 - **Reportado por la comunidad:** los datos vienen de NBFC-Linux, a9fe0de (GPL-3.0). Otras personas los usan
   con ese programa, pero nadie los ha comprobado todavía con VentilOS.
+- **Firmware comparado:** no está en ese catálogo, pero su BIOS usa los mismos registros que un modelo que sí
+  está. Nadie lo ha probado todavía. Cómo se hace: [AGREGAR-UNA-LAPTOP.md](AGREGAR-UNA-LAPTOP.md).
 - **Sin probar:** debería funcionar, pero no hay ningún reporte.
 
 | Equipo | Estado | Control |
 | --- | --- | --- |
 | Ninguno todavía | Probado | |
 | 244 modelos de laptop, en la lista de abajo | Reportado por la comunidad | Sí, con PawnIO |
+| HP ProBook 4430s | Firmware comparado | Sí, con PawnIO |
 | PC de escritorio con un chip que reconozca LibreHardwareMonitor | Sin probar | Sí, con PawnIO |
 | Tarjetas gráficas NVIDIA y AMD con control de ventilador | Sin probar | Sí |
 | Cualquier otra computadora con Windows 10 u 11 de 64 bits | Sin probar | No, solo lectura |

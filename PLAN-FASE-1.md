@@ -235,7 +235,7 @@ Diferencias con el plan:
 
 ## Sin verificar todavía
 
-- Modelo exacto de tu HP y si su perfil funciona.
+- Control del ventilador en la HP ProBook 4430s. El modelo ya se conoce y su perfil está en docs/AGREGAR-UNA-LAPTOP.md.
 - Control de cualquier ventilador real, en PC o en laptop.
 - Métodos WMI de cada fabricante y qué modelos cubren.
 - Consumo de CPU y RAM del programa: se medirá en tu HP.

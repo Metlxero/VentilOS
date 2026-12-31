@@ -4,7 +4,7 @@ labels: [compatibilidad]
 body:
   - type: markdown
     attributes:
-      value: Lo que escribas aquí es público. Revisa el informe y borra lo que no quieras compartir.
+      value: Lo que escribas aquí es público. Revisa el informe y borra lo que no quieras compartir. Si tu laptop no está en la lista, aquí se explica [cómo se agrega](https://github.com/Metlxero/VentilOS/blob/main/docs/AGREGAR-UNA-LAPTOP.md).
   - type: textarea
     id: informe
     attributes:

@@ -13,7 +13,7 @@ public sealed class EcFans(LaptopProfile profile, IEcRegisters chip) : IFanDrive
     private const int RestoreAttempts = 10;
 
     private readonly Dictionary<int, double> _commanded = [];
-    private readonly double?[] _percent = new double?[profile.Fans.Count];
+    private readonly double?[] _percent = new double?[profile.Fans.Count], _rpm = new double?[profile.Fans.Count];
     private readonly IReadOnlySet<byte> _writable = profile.Writable;
     private DateTimeOffset _lastPoll;
     private DateTimeOffset _lastWrite;
@@ -29,6 +29,9 @@ public sealed class EcFans(LaptopProfile profile, IEcRegisters chip) : IFanDrive
     /// <summary>Última velocidad que informó el chip, en porcentaje.</summary>
     public double? PercentOf(int index) => _percent[index];
 
+    /// <summary>Últimas RPM que informó el chip, si el perfil sabe calcularlas.</summary>
+    public double? RpmOf(int index) => _rpm[index];
+
     /// <summary>
     /// Lee cada ventilador sin escribir nada y mira si el valor puede ser una velocidad. Si no encaja, el
     /// perfil no corresponde a este equipo y no se ofrece control.
@@ -37,13 +40,9 @@ public sealed class EcFans(LaptopProfile profile, IEcRegisters chip) : IFanDrive
     {
         for (var i = 0; i < profile.Fans.Count; i++)
         {
-            var fan = profile.Fans[i];
             var fits = false;
             for (var attempt = 0; attempt < 10 && !fits; attempt++)
-            {
-                var value = ReadSpeed(fan);
-                fits = fan.ToPercent(value) is not null || value == fan.Reset;
-            }
+                fits = profile.Fans[i].CouldBe(ReadSpeed(profile.Fans[i]));
 
             if (!fits) return false;
         }
@@ -59,11 +58,13 @@ public sealed class EcFans(LaptopProfile profile, IEcRegisters chip) : IFanDrive
         _lastPoll = now;
         // Si el chip no responde, la velocidad anterior ya no vale.
         Array.Clear(_percent);
+        Array.Clear(_rpm);
         var drifted = false;
         for (var i = 0; i < profile.Fans.Count; i++)
         {
             var value = ReadSpeed(profile.Fans[i]);
             _percent[i] = profile.Fans[i].ToPercent(value);
+            _rpm[i] = profile.Fans[i].ToRpm(value);
             drifted |= value == profile.Fans[i].Reset || (_percent[i] is { } p && Math.Abs(p - Target(i)) > DriftPercent);
         }
 
