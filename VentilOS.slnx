@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VentilOS.Core/VentilOS.Core.csproj" />
+    <Project Path="src/VentilOS.Simulator/VentilOS.Simulator.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VentilOS.Tests/VentilOS.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/VentilOS.Demo/VentilOS.Demo.csproj" />
+  </Folder>
+</Solution>
