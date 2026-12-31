@@ -36,6 +36,10 @@ WizardStyle=modern
 ShowLanguageDialog=no
 ; La aplicacion se cierra con "detener", que antes devuelve los ventiladores a automatico.
 CloseApplications=no
+; Dos instaladores a la vez se pisan los archivos.
+SetupMutex=VentilOS.Instalador,Global\VentilOS.Instalador
+; Queda en la carpeta temporal, para saber en que paso fallo.
+SetupLogging=yes
 
 [Languages]
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
@@ -68,8 +72,14 @@ es.ReadOnly=Este modelo todavía no está en la lista de equipos compatibles. Po
 en.ReadOnly=This model is not on the list of supported computers yet. You will be able to see its temperatures, but not change the fan speed.
 es.Unknown=No se pudo reconocer el modelo. Al abrir VentilOS se intentará otra vez.
 en.Unknown=The model could not be recognized. VentilOS will try again when you open it.
-es.StopFailed=No se pudo detener la versión anterior. Reinicia la computadora y vuelve a intentarlo.
-en.StopFailed=The previous version could not be stopped. Restart the computer and try again.
+es.StatusPawn=Instalando PawnIO. Puede tardar un par de minutos.
+en.StatusPawn=Installing PawnIO. This can take a couple of minutes.
+es.StatusService=Activando VentilOS…
+en.StatusService=Activating VentilOS…
+es.StatusMachine=Reconociendo tu computadora…
+en.StatusMachine=Recognizing your computer…
+es.StopFailed=La versión anterior sigue abierta y no se pudo cerrar. Reinicia la computadora y vuelve a intentarlo.
+en.StopFailed=The previous version is still open and could not be closed. Restart the computer and try again.
 es.ServiceFailed=VentilOS se instaló, pero su servicio no arrancó. Ábrelo y pulsa Activar.
 en.ServiceFailed=VentilOS was installed, but its service did not start. Open it and press Activate.
 
@@ -103,16 +113,151 @@ Filename: "{app}\VentilOS.Service.exe"; Parameters: "quitar"; Flags: runhidden w
 Type: dirifempty; Name: "{app}"
 
 [Code]
+type
+  TShellExecuteInfo = record
+    cbSize: DWORD;
+    fMask: Cardinal;
+    Wnd: HWND;
+    lpVerb: String;
+    lpFile: String;
+    lpParameters: String;
+    lpDirectory: String;
+    nShow: Integer;
+    hInstApp: THandle;
+    lpIDList: DWORD;
+    lpClass: String;
+    hkeyClass: THandle;
+    dwHotKey: DWORD;
+    hMonitor: THandle;
+    hProcess: THandle;
+  end;
+  TMsg = record
+    hwnd: HWND;
+    message: UINT;
+    wParam: Longint;
+    lParam: Longint;
+    time: DWORD;
+    X: Longint;
+    Y: Longint;
+  end;
+
+const
+  SEE_MASK_NOCLOSEPROCESS = $40;
+  WAIT_TIMEOUT = $102;
+  PM_REMOVE = 1;
+
 var
   Found: TOutputMsgWizardPage;
   PawnPage: TDownloadWizardPage;
   ServiceOk, PawnReady, PawnFailed, PawnRestart: Boolean;
 
-function RunService(Parameters: String): Boolean;
+function ShellExecuteEx(var Info: TShellExecuteInfo): BOOL; external 'ShellExecuteExW@shell32.dll stdcall';
+function WaitForSingleObject(Handle: THandle; Milliseconds: DWORD): DWORD; external 'WaitForSingleObject@kernel32.dll stdcall';
+function GetExitCodeProcess(Handle: THandle; var Code: DWORD): BOOL; external 'GetExitCodeProcess@kernel32.dll stdcall';
+function TerminateProcess(Handle: THandle; Code: UINT): BOOL; external 'TerminateProcess@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): BOOL; external 'CloseHandle@kernel32.dll stdcall';
+function PeekMessage(var Msg: TMsg; Wnd: HWND; First, Last, Remove: UINT): BOOL; external 'PeekMessageW@user32.dll stdcall';
+function TranslateMessage(const Msg: TMsg): BOOL; external 'TranslateMessage@user32.dll stdcall';
+function DispatchMessage(const Msg: TMsg): Longint; external 'DispatchMessageW@user32.dll stdcall';
+
+{ Como Exec, pero con limite: ningun paso puede dejar la ventana pegada. -1: no abrio. -2: se acabo el tiempo. }
+function RunLimited(FileName, Parameters: String; Seconds: Integer; KillLate: Boolean): Integer;
 var
-  Code: Integer;
+  Info: TShellExecuteInfo;
+  Msg: TMsg;
+  Code: DWORD;
+  Slices: Integer;
 begin
-  Result := Exec(ExpandConstant('{app}\VentilOS.Service.exe'), Parameters, '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+  Result := -1;
+  Log('Paso: ' + ExtractFileName(FileName) + ' ' + Parameters);
+  Info.cbSize := SizeOf(Info);
+  Info.fMask := SEE_MASK_NOCLOSEPROCESS;
+  Info.Wnd := 0;
+  Info.lpVerb := '';
+  Info.lpFile := FileName;
+  Info.lpParameters := Parameters;
+  Info.lpDirectory := '';
+  Info.nShow := SW_HIDE;
+  if not ShellExecuteEx(Info) then
+    Log('No se pudo abrir')
+  else if Info.hProcess <> 0 then
+  begin
+    Slices := Seconds * 10;
+    while (WaitForSingleObject(Info.hProcess, 100) = WAIT_TIMEOUT) and (Slices > 0) do
+    begin
+      Slices := Slices - 1;
+      while PeekMessage(Msg, 0, 0, 0, PM_REMOVE) do
+      begin
+        TranslateMessage(Msg);
+        DispatchMessage(Msg);
+      end;
+    end;
+    if WaitForSingleObject(Info.hProcess, 0) = WAIT_TIMEOUT then
+    begin
+      Result := -2;
+      if KillLate then TerminateProcess(Info.hProcess, 1);
+    end
+    else if GetExitCodeProcess(Info.hProcess, Code) then
+      Result := Code;
+    CloseHandle(Info.hProcess);
+  end;
+  Log('Resultado: ' + IntToStr(Result));
+end;
+
+function RunService(Parameters: String): Boolean;
+begin
+  Result := RunLimited(ExpandConstant('{app}\VentilOS.Service.exe'), Parameters, 90, True) = 0;
+end;
+
+{ Un programa abierto no deja escribir en sus archivos. }
+function IsFree(Name: String): Boolean;
+var
+  Stream: TFileStream;
+begin
+  Result := True;
+  if not FileExists(ExpandConstant('{app}\') + Name) then exit;
+  try
+    Stream := TFileStream.Create(ExpandConstant('{app}\') + Name, fmOpenReadWrite or fmShareExclusive);
+    Stream.Free;
+  except
+    Result := False;
+  end;
+end;
+
+{ coreclr.dll lo usan todos los programas de VentilOS. }
+function WaitUntilFree(Seconds: Integer): Boolean;
+var
+  Slices: Integer;
+begin
+  Slices := Seconds * 4;
+  Result := IsFree('coreclr.dll') and IsFree('VentilOS.Service.exe') and IsFree('VentilOS.App.exe');
+  while not Result and (Slices > 0) do
+  begin
+    Sleep(250);
+    Slices := Slices - 1;
+    Result := IsFree('coreclr.dll') and IsFree('VentilOS.Service.exe') and IsFree('VentilOS.App.exe');
+  end;
+end;
+
+{ Lo anota el servicio mientras mueve un ventilador. Con uno en manual no se cierra nada a la fuerza. }
+function FanInUse: Boolean;
+var
+  Names: TArrayOfString;
+begin
+  Result := RegGetValueNames(HKLM64, 'SOFTWARE\VentilOS\EnUso', Names) and (GetArrayLength(Names) > 0);
+end;
+
+{ La version anterior puede estar colgada o a medio copiar: no basta con pedirle que se cierre. }
+function CloseEverything: Boolean;
+begin
+  RunService('detener');
+  Result := WaitUntilFree(15);
+  if Result or FanInUse then exit;
+  Log('Siguen abiertos: se cierran a la fuerza');
+  { Si no, Windows volveria a abrir el servicio a los 5 segundos. "instalar" lo deja otra vez en automatico. }
+  RunLimited(ExpandConstant('{sys}\sc.exe'), 'config VentilOS start= disabled', 15, True);
+  RunLimited(ExpandConstant('{sys}\taskkill.exe'), '/F /IM VentilOS.App.exe /IM VentilOS.Service.exe /IM ventilos.exe', 15, True);
+  Result := WaitUntilFree(15);
 end;
 
 function HasPawn: Boolean;
@@ -154,7 +299,9 @@ var
   Code: Integer;
 begin
   if not PawnReady then exit;
-  if not Exec(ExpandConstant('{tmp}\PawnIO_setup.exe'), '-install -silent', '', SW_HIDE, ewWaitUntilTerminated, Code) then Code := -1;
+  WizardForm.StatusLabel.Caption := CustomMessage('StatusPawn');
+  { No se corta a la mitad: esta instalando un controlador. Se sigue sin esperarlo. }
+  Code := RunLimited(ExpandConstant('{tmp}\PawnIO_setup.exe'), '-install -silent', 180, False);
   Log('PawnIO: codigo ' + IntToStr(Code));
   PawnRestart := Code = 3010;
   PawnFailed := (Code <> 0) and not PawnRestart;
@@ -175,7 +322,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   if FileExists(ExpandConstant('{app}\VentilOS.Service.exe')) then
-    if not RunService('detener') then
+    if not CloseEverything then
       Result := CustomMessage('StopFailed');
 end;
 
@@ -202,7 +349,9 @@ begin
   if CurStep = ssPostInstall then
   begin
     InstallPawn;
+    WizardForm.StatusLabel.Caption := CustomMessage('StatusService');
     ServiceOk := RunService('instalar');
+    WizardForm.StatusLabel.Caption := CustomMessage('StatusMachine');
     Recognize;
     if PawnFailed then
       Found.MsgLabel.Caption := Found.MsgLabel.Caption + #13#10#13#10 + CustomMessage('PawnFailed');

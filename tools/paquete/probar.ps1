@@ -63,8 +63,18 @@ try {
   Start-Sleep 15
   Check ((Get-Service VentilOS).Status -eq 'Running') 'el servicio se recupera de un cierre inesperado'
 
-  # Reinstalar encima, con la aplicación abierta.
+  # Reinstalar encima, con la aplicación abierta y otra copia que se quedó colgada con los archivos ocupados.
+  $stuck = Start-Process "$app\VentilOS.Service.exe" -PassThru -WindowStyle Hidden
+  $null = $stuck.Handle
+  Start-Sleep 4
+  Check (-not $stuck.HasExited) 'hay una copia ocupando los archivos'
+  (Get-Item "$app\LICENSE.txt").LastWriteTime = '2001-01-01'
   Install
+  Get-Content "$env:RUNNER_TEMP\instalar.log" | Where-Object { $_ -match 'Paso:|Resultado:|Siguen' }
+  $stuck.Refresh()
+  Check ($stuck.HasExited) 'el instalador cierra la copia colgada'
+  Check ((Get-Item "$app\LICENSE.txt").LastWriteTime.Year -gt 2001) 'los archivos se reemplazan'
+  Check ((Get-CimInstance Win32_Service -Filter "Name='VentilOS'").StartMode -eq 'Auto') 'el servicio vuelve a arrancar con Windows'
   $window.Refresh()
   Check ($window.HasExited) 'la actualización cierra la aplicación'
   Check ((Get-Service VentilOS).Status -eq 'Running') 'el servicio sigue tras actualizar'
