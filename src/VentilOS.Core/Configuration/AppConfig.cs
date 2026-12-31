@@ -39,6 +39,9 @@ public sealed record AppConfig
     /// <summary>Al cerrar la ventana, el programa sigue en la bandeja.</summary>
     public bool KeepInTray { get; init; } = true;
 
+    /// <summary>Consultar en GitHub si hay una versión nueva.</summary>
+    public bool CheckUpdates { get; init; } = true;
+
     /// <summary>Ventiladores que el usuario autorizó a controlar.</summary>
     public IReadOnlyList<string> ControlledFans { get; init; } = [];
 

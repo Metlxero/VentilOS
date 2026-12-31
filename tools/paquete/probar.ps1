@@ -1,0 +1,70 @@
+# Instala, usa y quita el programa de verdad. Pensado para una máquina desechable de GitHub Actions.
+$ErrorActionPreference = 'Stop'
+if (-not $env:GITHUB_ACTIONS) { throw 'Solo en GitHub Actions: instala y quita VentilOS en este equipo.' }
+
+function Check($condition, $what) {
+  if (-not $condition) { throw "Falló: $what" }
+  Write-Host "Bien: $what"
+}
+
+function Install {
+  $setup = Get-Item artifacts\*-instalador.exe
+  $process = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=startup', "/LOG=$env:RUNNER_TEMP\instalar.log" -Wait -PassThru
+  if ($process.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\instalar.log" -Tail 60 }
+  Check ($process.ExitCode -eq 0) 'el instalador termina'
+}
+
+$app = "$env:ProgramFiles\VentilOS"
+try {
+  Install
+  Check ((Get-Service VentilOS).Status -eq 'Running') 'el servicio está en marcha'
+  Check ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).VentilOS -like '*--bandeja') 'el inicio con Windows queda activado'
+
+  & "$app\ventilos.exe" equipo
+  Check ($LASTEXITCODE -eq 0) 'el servicio informa el equipo'
+  $state = & "$app\ventilos.exe" estado --json | ConvertFrom-Json
+  Check ($LASTEXITCODE -eq 0 -and $null -ne $state.sensors) 'el servicio informa el estado'
+  & "$app\ventilos.exe" perfil maximo
+  Check ($LASTEXITCODE -eq 3) 'sin permiso no se cambia nada'
+
+  & "$app\VentilOS.Service.exe" reconocer "$env:RUNNER_TEMP\equipo.txt"
+  Get-Content "$env:RUNNER_TEMP\equipo.txt"
+  Check ((Get-Content "$env:RUNNER_TEMP\equipo.txt").Count -eq 2) 'el instalador reconoce el equipo'
+
+  # Un usuario sin privilegios no debe poder cambiar el servicio ni sus datos.
+  $rights = (Get-Acl $app).Access | Where-Object { $_.IdentityReference -match 'Users|Everyone|Authenticated' -and $_.FileSystemRights -match 'Write|Modify|FullControl' }
+  Check (-not $rights) 'la carpeta está protegida'
+
+  $window = Start-Process "$app\VentilOS.App.exe" -PassThru
+  Start-Sleep 12
+  $window.Refresh()
+  Check (-not $window.HasExited) 'la aplicación sigue abierta'
+  Check ($window.Responding -and $window.MainWindowTitle -eq 'VentilOS') 'la ventana se muestra y responde'
+  $service = Get-Process VentilOS.Service | Sort-Object StartTime | Select-Object -First 1
+  $cpu = $service.CPU; Start-Sleep 20; $service.Refresh()
+  Write-Host ("Servicio: {0:N1} % de un núcleo, {1:N0} MB. Aplicación: {2:N0} MB." -f (($service.CPU - $cpu) / 20 * 100), ($service.PrivateMemorySize64 / 1MB), ($window.PrivateMemorySize64 / 1MB))
+
+  # Un cierre de golpe del servicio: Windows lo vuelve a abrir.
+  Stop-Process -Id $service.Id -Force
+  Start-Sleep 15
+  Check ((Get-Service VentilOS).Status -eq 'Running') 'el servicio se recupera de un cierre inesperado'
+
+  # Reinstalar encima, con la aplicación abierta.
+  Install
+  $window.Refresh()
+  Check ($window.HasExited) 'la actualización cierra la aplicación'
+  Check ((Get-Service VentilOS).Status -eq 'Running') 'el servicio sigue tras actualizar'
+
+  $process = Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait -PassThru
+  Check ($process.ExitCode -eq 0) 'el desinstalador termina'
+  Start-Sleep 5
+  Check (-not (Get-Service VentilOS -ErrorAction SilentlyContinue)) 'no queda el servicio'
+  Check (-not (Test-Path $app)) 'no queda la carpeta'
+  Check (-not (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -ErrorAction SilentlyContinue).VentilOS) 'no queda el inicio automático'
+}
+catch {
+  Write-Host '--- Registro de eventos'
+  Get-WinEvent -LogName Application -MaxEvents 40 | Where-Object { $_.Message -match 'VentilOS' } | Select-Object -First 8 | ForEach-Object { $_.TimeCreated; $_.Message }
+  if (Test-Path $app) { Get-ChildItem $app -Recurse | Select-Object -First 20 FullName }
+  throw
+}

@@ -37,6 +37,10 @@ public sealed class App : Application
     private string? _trayText;
     private Color _trayColor;
     private bool _quitting;
+    private Updater? _updater;
+    private UpdateViewModel? _update;
+    // La primera consulta espera a que el servicio diga qué catálogo tiene.
+    private readonly DispatcherTimer _updateTimer = new() { Interval = TimeSpan.FromSeconds(20) };
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -84,6 +88,15 @@ public sealed class App : Application
             _service.Restructured += () => CreateTray(desktop);
             if (!StartInTray) desktop.MainWindow = _window;
             Program.OpenRequested += () => Dispatcher.UIThread.Post(OpenWindow);
+            Program.QuitRequested += () => Dispatcher.UIThread.Post(() => Quit(desktop));
+            if (!UseSimulator)
+            {
+                _updater = Updater.Create(Path.Combine(Path.GetTempPath(), AppInfo.Name));
+                _update = new UpdateViewModel(_updater, () => Quit(desktop));
+                if (_window.DataContext is ShellViewModel shell) shell.Update = _update;
+                _updateTimer.Tick += async (_, _) => await LookForUpdates();
+                _updateTimer.Start();
+            }
 
             var timer = new DispatcherTimer { Interval = Second };
             timer.Tick += (_, _) => _service.Advance(Second);
@@ -98,7 +111,15 @@ public sealed class App : Application
         (_window.DataContext as ShellViewModel)?.Dispose();
         _window.DataContext = null;
         _window.Content = new ShellView();
-        _window.DataContext = new ShellViewModel(_service, ChangeLanguage, UseTheme, page);
+        _window.DataContext = new ShellViewModel(_service, ChangeLanguage, UseTheme, page) { Update = _update };
+    }
+
+    private async Task LookForUpdates()
+    {
+        _updateTimer.Interval = TimeSpan.FromHours(24);
+        if (_updater is null || !_service.Config.CheckUpdates || !await _updater.CheckAsync(_service.Report?.CatalogVersion)) return;
+        if (_updater.Catalog is { } catalog) _service.UseCatalog(catalog.Text, catalog.Signature);
+        _update?.Refresh();
     }
 
     private void ChangeLanguage(string language)

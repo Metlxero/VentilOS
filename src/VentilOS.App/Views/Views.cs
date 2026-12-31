@@ -1,7 +1,9 @@
 using System.Text;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
+using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using VentilOS.App.Services;
 using VentilOS.App.ViewModels;
@@ -15,12 +17,26 @@ public sealed class MainWindow : Window
     public MainWindow()
     {
         Title = AppInfo.Name;
+        Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://VentilOS.App/Assets/VentilOS.ico")));
         (Width, Height, MinWidth, MinHeight) = (960, 720, 720, 560);
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
     }
 }
 
-public sealed partial class ShellView : UserControl { public ShellView() => AvaloniaXamlLoader.Load(this); }
+internal static class Links
+{
+    public static async void Open(Visual from, string address)
+    {
+        if (TopLevel.GetTopLevel(from) is { } top) await top.Launcher.LaunchUriAsync(new Uri(address));
+    }
+}
+
+public sealed partial class ShellView : UserControl
+{
+    public ShellView() => AvaloniaXamlLoader.Load(this);
+
+    private void OpenNotes(object? sender, RoutedEventArgs e) => Links.Open(this, UpdateViewModel.NotesPage);
+}
 
 public sealed partial class WelcomeView : UserControl { public WelcomeView() => AvaloniaXamlLoader.Load(this); }
 
@@ -30,13 +46,8 @@ public sealed partial class HomeView : UserControl
 {
     public HomeView() => AvaloniaXamlLoader.Load(this);
 
-    private void OpenDriverPage(object? sender, RoutedEventArgs e) => Open(HomeViewModel.DriverPage);
-    private void OpenPowerSettings(object? sender, RoutedEventArgs e) => Open(HomeViewModel.PowerSettings);
-
-    private async void Open(string address)
-    {
-        if (TopLevel.GetTopLevel(this) is { } top) await top.Launcher.LaunchUriAsync(new Uri(address));
-    }
+    private void OpenDriverPage(object? sender, RoutedEventArgs e) => Links.Open(this, HomeViewModel.DriverPage);
+    private void OpenPowerSettings(object? sender, RoutedEventArgs e) => Links.Open(this, HomeViewModel.PowerSettings);
 }
 
 public sealed partial class DetailsView : UserControl { public DetailsView() => AvaloniaXamlLoader.Load(this); }

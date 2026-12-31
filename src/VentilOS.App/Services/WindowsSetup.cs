@@ -45,7 +45,7 @@ public sealed class WindowsSetup : IWindowsSetup
 
     private static Task<SetupResult> RunElevated(string action) => Task.Run(async () =>
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "servicio", "VentilOS.Service.exe");
+        var path = Path.Combine(AppContext.BaseDirectory, "VentilOS.Service.exe");
         if (!File.Exists(path)) return SetupResult.Failed;
         try
         {

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using VentilOS.Catalogo;
 using VentilOS.Core.Laptops;
+using VentilOS.Core.Updates;
 
 switch (args)
 {
@@ -41,7 +42,18 @@ switch (args)
         return 0;
     }
 
+    case ["manifiesto", var version, var installer, var output]:
+    {
+        var hash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(installer)));
+        File.WriteAllText(output, new UpdateManifest(version, Path.GetFileName(installer), hash, LaptopCatalog.BuiltIn.Version).Write());
+        return 0;
+    }
+
+    case ["pagina", var output]:
+        File.WriteAllText(output, CompatibilityPage.Create(LaptopCatalog.BuiltIn));
+        return 0;
+
     default:
-        Console.Error.WriteLine("importar <carpeta share/nbfc> <AAAAMMDD> <origen> <salida> | clave <archivo> | firmar <archivo> <clave>");
+        Console.Error.WriteLine("importar <carpeta share/nbfc> <AAAAMMDD> <origen> <salida> | clave <archivo> | firmar <archivo> <clave> | manifiesto <versión> <instalador> <salida> | pagina <salida>");
         return 1;
 }

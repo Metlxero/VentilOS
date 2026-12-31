@@ -175,6 +175,9 @@ public sealed class ControlService : IDisposable
 
     public void Undo(string fanId) => Send(new UndoSetting(fanId));
 
+    /// <summary>El servicio vuelve a comprobar la firma antes de usarlo.</summary>
+    public void UseCatalog(string text, string signature) => _feed?.Send(new UseCatalog(text, signature));
+
     public void Identify(string fanId) => Send(new StartRun(fanId, FanRunKind.Identify));
 
     public void Measure(string fanId) => Send(new StartRun(fanId, FanRunKind.Calibrate));

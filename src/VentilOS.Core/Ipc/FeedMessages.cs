@@ -16,11 +16,12 @@ public sealed record ControlMethod(string Name, string Source, string Author, IR
 /// <param name="DriverInstalled">Está PawnIO, necesario para leer el procesador y la RAM.</param>
 /// <param name="NeedsRestart">Un fallo anterior dejó un ventilador al 100 % hasta reiniciar Windows.</param>
 /// <param name="Conflicts">Otros programas abiertos que también controlan ventiladores.</param>
+/// <param name="CatalogVersion">Catálogo de laptops que usa el servicio.</param>
 /// <param name="Notes">Detalles técnicos para el informe. Sin números de serie ni datos personales.</param>
 public sealed record HardwareReport(
     string ServiceVersion, MachineIdentity Machine, bool DriverInstalled, SupportReport Support, ControlMethod? Method,
     IReadOnlyList<SensorDescriptor> Sensors, IReadOnlyList<FanDescriptor> Fans,
-    bool NeedsRestart, IReadOnlyList<string> Conflicts, IReadOnlyList<string> Notes);
+    bool NeedsRestart, IReadOnlyList<string> Conflicts, IReadOnlyList<string> Notes, int CatalogVersion = 0);
 
 public sealed record CommandReply(long Number, CommandResult Result);
 
