@@ -7,9 +7,11 @@ function Check($condition, $what) {
   Write-Host "Bien: $what"
 }
 
-function Install {
+function Install([switch]$Pawn) {
   $setup = Get-Item artifacts\*-instalador.exe
-  $process = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=startup', "/LOG=$env:RUNNER_TEMP\instalar.log" -PassThru
+  $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=startup,pawnio', "/LOG=$env:RUNNER_TEMP\instalar.log")
+  if ($Pawn) { $arguments += '/PAWNIO=1' }
+  $process = Start-Process $setup -ArgumentList $arguments -PassThru
   # Sin -Wait: esperaría también a VentilOS, que el instalador deja abierto.
   $null = $process.Handle
   if (-not $process.WaitForExit(180000)) { Get-Content "$env:RUNNER_TEMP\instalar.log" -Tail 60; throw 'El instalador no terminó en 3 minutos' }
@@ -18,13 +20,21 @@ function Install {
 }
 
 $app = "$env:ProgramFiles\VentilOS"
+$pawn = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO'
 try {
+  # Una actualización silenciosa trae la casilla marcada, pero no debe agregar un driver sin que nadie lo vea.
   Install
+  Check (-not (Test-Path $pawn)) 'sin pedirlo no se instala PawnIO'
+  Install -Pawn
+  Get-Content "$env:RUNNER_TEMP\instalar.log" | Where-Object { $_ -match 'PawnIO' } | Select-Object -Last 8
+  Check (Test-Path $pawn) 'PawnIO se descarga y se instala'
+  Write-Host "PawnIO $((Get-ItemProperty $pawn).DisplayVersion)"
   Check ((Get-Service VentilOS).Status -eq 'Running') 'el servicio está en marcha'
   Check ((Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run).VentilOS -like '*--bandeja') 'el inicio con Windows queda activado'
 
   & "$app\ventilos.exe" equipo
   Check ($LASTEXITCODE -eq 0) 'el servicio informa el equipo'
+  Check ((& "$app\ventilos.exe" equipo) -contains 'PawnIO: sí') 'el servicio reconoce PawnIO'
   $state = & "$app\ventilos.exe" estado --json | ConvertFrom-Json
   Check ($LASTEXITCODE -eq 0 -and $null -ne $state.sensors) 'el servicio informa el estado'
   & "$app\ventilos.exe" perfil maximo
@@ -66,6 +76,7 @@ try {
   Check (-not (Get-Service VentilOS -ErrorAction SilentlyContinue)) 'no queda el servicio'
   Check (-not (Get-Process VentilOS* -ErrorAction SilentlyContinue)) 'no queda ningún proceso'
   Check (-not (Test-Path $app)) 'no queda la carpeta'
+  Check (Test-Path $pawn) 'PawnIO se conserva: otros programas pueden usarlo'
   Check (-not (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -ErrorAction SilentlyContinue).VentilOS) 'no queda el inicio automático'
 }
 catch {

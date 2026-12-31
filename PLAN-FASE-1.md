@@ -231,7 +231,7 @@ Hechas con el simulador y con pruebas automáticas. **Sin probar en hardware rea
 Diferencias con el plan:
 
 - Los métodos propios de Dell y ThinkPad no están incluidos: no se pudieron verificar. Esos equipos usan el catálogo si su modelo aparece.
-- PawnIO no publica una licencia que permita redistribuir su instalador. El programa guía a su página oficial.
+- PawnIO no publica una licencia que permita redistribuir su instalador. El de VentilOS lo descarga de la página oficial, si se deja marcada la casilla.
 
 ## Sin verificar todavía
 

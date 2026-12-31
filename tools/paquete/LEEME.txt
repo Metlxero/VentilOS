@@ -3,12 +3,13 @@ VentilOS para Windows 10 y 11 de 64 bits. Versión beta.
 Muestra temperaturas y velocidad de los ventiladores. En los equipos compatibles también
 permite cambiarla, después de explicarte qué hará y pedirte permiso.
 
-NO SE HA PROBADO TODAVÍA EN COMPUTADORAS REALES. Al principio, úsalo solo para mirar.
+EL CONTROL SE HA PROBADO EN UNA SOLA LAPTOP REAL, una HP ProBook 4430s. En otros equipos,
+úsalo al principio solo para mirar.
 
 PARA EMPEZAR
 1. Abre VentilOS desde el menú Inicio.
-2. Si pide PawnIO, el botón te lleva a su página oficial. Deja marcada la edición oficial,
-   la que está firmada.
+2. PawnIO se instala junto con VentilOS si dejaste marcada su casilla. Si falta, el botón te
+   lleva a su página oficial. Deja marcada la edición oficial, la que está firmada.
 3. En Ajustes puedes guardar un informe. No incluye números de serie.
 
 SI ALGO VA MAL

@@ -9,6 +9,6 @@ DiskInfoToolkit 1.1.2, MPL-2.0: https://github.com/Blacktempel/DiskInfoToolkit
 HidSharp 2.6.4, Apache-2.0: https://software.seekye.com/hidsharp
 Figtree, OFL-1.1: https://github.com/erikdkennedy/figtree
 
-PawnIO no viene incluido. Se descarga de https://pawnio.eu
+PawnIO no viene incluido. El instalador lo descarga de su versión oficial, https://pawnio.eu
 Perfiles de laptops de NBFC-Linux, GPL-3.0, convertidos a otro formato: https://github.com/nbfc-linux/nbfc-linux
 Cada perfil conserva el nombre de su autor. Vienen del proyecto NoteBook FanControl de Stefan Hirschmann y colaboradores.

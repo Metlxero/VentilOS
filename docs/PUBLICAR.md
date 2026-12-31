@@ -8,6 +8,10 @@ Nada se publica solo. GitHub Actions prepara un borrador y una persona lo firma 
 4. Firma el borrador en tu computadora: `tools/paquete/firmar.sh 0.1.0`
 5. Revisa el borrador en GitHub y publícalo. Sin las firmas, los programas instalados no verán la versión.
 
+## Cambiar la versión de PawnIO
+
+El instalador descarga una versión fija y comprueba su huella. Para cambiarla, edita juntas `PawnUrl` y `PawnHash` en `tools/paquete/VentilOS.iss`. La huella aparece en la [versión oficial](https://github.com/namazso/PawnIO.Setup/releases) y debe coincidir con la del [catálogo de Microsoft](https://github.com/microsoft/winget-pkgs/tree/master/manifests/n/namazso/PawnIO). No se incluye su archivo en el nuestro: no hay una licencia que lo permita.
+
 ## La clave de firma
 
 Está en `~/.ventilos/clave-de-firma.pem` y no debe subirse nunca. Guarda una copia en un lugar seguro. Si se pierde, los programas ya instalados no aceptarán más actualizaciones. Si alguien la roba, podría firmar versiones falsas.
