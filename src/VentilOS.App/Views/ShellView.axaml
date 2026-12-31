@@ -13,6 +13,18 @@
       </Grid>
     </Border>
 
+    <Panel DockPanel.Dock="Top" IsVisible="{Binding HasUpdate}">
+      <Border DataContext="{Binding Update}" x:DataType="vm:UpdateViewModel" Background="{DynamicResource Raised}" CornerRadius="14" Margin="32,0,32,12" Padding="20,12"
+              IsVisible="{Binding IsVisible}" AutomationProperties.LiveSetting="Polite">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+          <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Content="{s:T update.notes}" Click="OpenNotes" IsVisible="{Binding IsIdle}"/>
+          <Button Grid.Column="2" Content="{s:T update.later}" Command="{Binding LaterCommand}" IsVisible="{Binding IsIdle}"/>
+          <Button Grid.Column="3" Classes="primary" Content="{s:T update.install}" Command="{Binding InstallCommand}" IsVisible="{Binding IsIdle}"/>
+        </Grid>
+      </Border>
+    </Panel>
+
     <Border DockPanel.Dock="Bottom" Background="{DynamicResource Raised}" Padding="32,8" IsVisible="{Binding HasSimulator}">
       <WrapPanel DataContext="{Binding Simulator}" ItemSpacing="16" LineSpacing="4">
         <TextBlock Classes="muted" Text="{s:T sim.about}" VerticalAlignment="Center"/>

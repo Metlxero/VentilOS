@@ -29,9 +29,11 @@ public static class ServiceSetup
         RequireAdministrator();
         var source = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
         Stop();
-        if (!string.Equals(source, Target, StringComparison.OrdinalIgnoreCase)) Copy(source, Target);
+        // Con el instalador ya está en su carpeta protegida. Desde cualquier otra, se copia.
+        var folder = string.Equals(source, Root, StringComparison.OrdinalIgnoreCase) ? source : Target;
+        if (!string.Equals(source, folder, StringComparison.OrdinalIgnoreCase)) Copy(source, folder);
 
-        var path = $"\"{Path.Combine(Target, Path.GetFileName(Environment.ProcessPath!))}\"";
+        var path = $"\"{Path.Combine(folder, Path.GetFileName(Environment.ProcessPath!))}\"";
         if (Find() is null)
             Sc("create", ServiceName, "binPath=", path, "start=", "auto", "DisplayName=", $"{AppInfo.Name}: ventiladores y sensores");
         else
@@ -44,9 +46,18 @@ public static class ServiceSetup
         service.WaitForStatus(ServiceControllerStatus.Running, Wait);
     }
 
+    /// <summary>Antes de cambiar los archivos: los ventiladores vuelven a automático y se cierra la aplicación.</summary>
+    public static void StopEverything()
+    {
+        RequireAdministrator();
+        CloseApp();
+        Stop();
+    }
+
     public static void Uninstall()
     {
         RequireAdministrator();
+        CloseApp();
         Stop();
         if (Find() is { } service)
         {
@@ -57,6 +68,19 @@ public static class ServiceSetup
         if (Directory.Exists(Target) && !AppContext.BaseDirectory.StartsWith(Target, StringComparison.OrdinalIgnoreCase))
             Empty(Target);
         if (Directory.Exists(Path.GetDirectoryName(PlanPath))) Empty(Path.GetDirectoryName(PlanPath)!);
+    }
+
+    private static void CloseApp()
+    {
+        if (!EventWaitHandle.TryOpenExisting(AppInfo.QuitSignal, out var quit)) return;
+        using (quit) quit.Set();
+        var limit = DateTime.UtcNow + Wait;
+        while (Mutex.TryOpenExisting(AppInfo.RunningMutex, out var running))
+        {
+            running.Dispose();
+            if (DateTime.UtcNow > limit) throw new System.TimeoutException("La aplicación sigue abierta.");
+            Thread.Sleep(200);
+        }
     }
 
     private static ServiceController? Find() =>

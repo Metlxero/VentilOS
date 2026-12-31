@@ -54,6 +54,13 @@
       </StackPanel>
 
       <StackPanel Spacing="8" IsVisible="{Binding IsWindows}">
+        <TextBlock Classes="section" Text="{s:T settings.updates}"/>
+        <TextBlock Classes="soft" Text="{Binding VersionText}"/>
+        <CheckBox IsChecked="{Binding CheckUpdates}"><TextBlock Text="{s:T settings.updates.check}" TextWrapping="Wrap"/></CheckBox>
+        <TextBlock Classes="muted" Text="{s:T settings.updates.about}"/>
+      </StackPanel>
+
+      <StackPanel Spacing="8" IsVisible="{Binding IsWindows}">
         <TextBlock Classes="section" Text="{s:T settings.reader}"/>
         <TextBlock Classes="soft" Text="{s:T settings.reader.about}"/>
         <Button Content="{s:T settings.reader.remove}" Command="{Binding RemoveReaderCommand}"/>

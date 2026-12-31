@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/VentilOS.App/VentilOS.App.csproj" />
+    <Project Path="src/VentilOS.Cli/VentilOS.Cli.csproj" />
     <Project Path="src/VentilOS.Core/VentilOS.Core.csproj" />
     <Project Path="src/VentilOS.Service/VentilOS.Service.csproj" />
     <Project Path="src/VentilOS.Simulator/VentilOS.Simulator.csproj" />

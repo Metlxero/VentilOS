@@ -25,6 +25,9 @@ public sealed partial class WelcomeViewModel(ControlService service) : Observabl
 
 public sealed partial class ShellViewModel : ObservableObject, IDisposable
 {
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasUpdate))] public partial UpdateViewModel? Update { get; set; }
+    public bool HasUpdate => Update is not null;
+
     private readonly ControlService _service;
     private readonly Action<string> _changeLanguage;
     private readonly Action<ThemePreference> _changeTheme;
@@ -37,7 +40,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _changeTheme = changeTheme;
         if (service.Simulation is not null) Simulator = new SimulatorViewModel(service);
         Page = page;
-        service.Updated += Update;
+        service.Updated += Refresh;
         service.Restructured += Rebuild;
         service.Refused += Explain;
         Rebuild();
@@ -88,7 +91,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        _service.Updated -= Update;
+        _service.Updated -= Refresh;
         _service.Restructured -= Rebuild;
         _service.Refused -= Explain;
     }
@@ -109,7 +112,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         UpdateTrial();
     }
 
-    private void Update()
+    private void Refresh()
     {
         (Content as HomeViewModel)?.Update();
         (Content as DetailsViewModel)?.Update();

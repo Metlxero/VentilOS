@@ -1,4 +1,5 @@
 using Avalonia;
+using VentilOS.Core;
 
 namespace VentilOS.App;
 
@@ -10,6 +11,8 @@ public static class Program
     /// <summary>Otra copia del programa pidió abrir la ventana.</summary>
     public static event Action? OpenRequested;
 
+    public static event Action? QuitRequested;
+
     [STAThread]
     public static void Main(string[] args)
     {
@@ -17,8 +20,9 @@ public static class Program
         App.StartInTray = args.Contains(TrayArgument);
         if (OperatingSystem.IsWindows() && !App.UseSimulator)
         {
-            using var only = new Mutex(true, @"Local\VentilOS.App", out var first);
-            using var open = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\VentilOS.App.Abrir");
+            using var only = new Mutex(true, AppInfo.RunningMutex, out var first);
+            using var open = new EventWaitHandle(false, EventResetMode.AutoReset, AppInfo.OpenSignal);
+            using var quit = new EventWaitHandle(false, EventResetMode.AutoReset, AppInfo.QuitSignal);
             if (!first)
             {
                 open.Set();
@@ -26,8 +30,11 @@ public static class Program
             }
 
             var waiting = ThreadPool.RegisterWaitForSingleObject(open, (_, _) => OpenRequested?.Invoke(), null, Timeout.Infinite, false);
+            // El instalador pide cerrar antes de cambiar los archivos.
+            var leaving = ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => QuitRequested?.Invoke(), null, Timeout.Infinite, true);
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
             waiting.Unregister(null);
+            leaving.Unregister(null);
             return;
         }
 

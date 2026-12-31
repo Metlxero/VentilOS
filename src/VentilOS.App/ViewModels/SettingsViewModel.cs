@@ -22,6 +22,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         Language = Languages.First(l => l.Value == (Texts.IsEnglish ? "en" : "es"));
         ReduceMotion = config.ReduceMotion;
         KeepInTray = config.KeepInTray;
+        CheckUpdates = config.CheckUpdates;
         Critical = (decimal)new SafetyOptions { CriticalTemperature = config.CriticalTemperature }.CriticalTemperature;
         IsWindows = service.Setup is not null;
         StartsWithWindows = service.Setup?.StartsWithWindows ?? false;
@@ -58,6 +59,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] public partial Choice<string> Language { get; set; }
     [ObservableProperty] public partial bool ReduceMotion { get; set; }
     [ObservableProperty] public partial bool KeepInTray { get; set; }
+    [ObservableProperty] public partial bool CheckUpdates { get; set; }
+    public string VersionText => Texts.Format("settings.version", Updater.CurrentVersion);
     /// <summary>Opciones que solo existen con el programa real en Windows.</summary>
     public bool IsWindows { get; }
     public bool HasReport => _service.Report is not null;
@@ -80,6 +83,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     partial void OnReduceMotionChanged(bool value) => Save(c => c with { ReduceMotion = value });
+    partial void OnCheckUpdatesChanged(bool value) => Save(c => c with { CheckUpdates = value });
     partial void OnKeepInTrayChanged(bool value) => Save(c => c with { KeepInTray = value });
 
     partial void OnStartsWithWindowsChanged(bool value)

@@ -216,7 +216,7 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         if (structure) _guard.Recover();
         if (structure || Report!.NeedsRestart != _guard.NeedsRestart || !Report.Conflicts.SequenceEqual(_conflicts))
             Report = new HardwareReport(_version, Machine, _driver is not null, support, _laptop?.Profile.Describe(_catalog.Source), sensors, fans, _guard.NeedsRestart, _conflicts,
-                Notes(hardware, live.Select(l => l.Raw), sensors));
+                Notes(hardware, live.Select(l => l.Raw), sensors), _catalog.Version);
         return structure;
     }
 

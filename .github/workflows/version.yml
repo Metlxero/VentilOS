@@ -1,0 +1,33 @@
+# Prepara un BORRADOR de versión. No lo ve nadie hasta que se firma y se publica a mano: docs/PUBLICAR.md
+name: Preparar versión
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  borrador:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Pruebas
+        run: dotnet test VentilOS.slnx
+      - name: Crear, probar y subir el borrador
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
+          [ "$TAG" = "v$version" ] || { echo "La etiqueta $TAG no coincide con la versión $version"; exit 1; }
+          tools/paquete/crear.sh
+          MSYS_NO_PATHCONV=1 "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" /Qp "/DVersion=$version" tools/paquete/VentilOS.iss
+          pwsh tools/paquete/probar.ps1
+          gh release create "$TAG" artifacts/*-instalador.exe src/VentilOS.Core/Laptops/laptops.json --draft --verify-tag --title "VentilOS $version" --generate-notes
