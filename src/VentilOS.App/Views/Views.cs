@@ -24,6 +24,8 @@ public sealed partial class ShellView : UserControl { public ShellView() => Aval
 
 public sealed partial class WelcomeView : UserControl { public WelcomeView() => AvaloniaXamlLoader.Load(this); }
 
+public sealed partial class ReviewView : UserControl { public ReviewView() => AvaloniaXamlLoader.Load(this); }
+
 public sealed partial class HomeView : UserControl
 {
     public HomeView() => AvaloniaXamlLoader.Load(this);

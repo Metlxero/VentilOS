@@ -44,6 +44,34 @@
         <TextBlock Classes="soft" Text="{Binding KeyAbout}" Margin="4,0"/>
       </StackPanel>
 
+      <Border Classes="card" IsVisible="{Binding ShowRestart}">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="section" Text="{s:T home.restart.title}"/>
+          <TextBlock Classes="soft" Text="{s:T home.restart.body}"/>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" IsVisible="{Binding ShowConflict}">
+        <StackPanel Spacing="4">
+          <TextBlock Classes="section" Text="{s:T home.conflict.title}"/>
+          <TextBlock Classes="soft" Text="{Binding ConflictBody}"/>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" IsVisible="{Binding ShowTest}">
+        <StackPanel DataContext="{Binding Test}" x:DataType="vm:FanTest" Spacing="8">
+          <TextBlock Classes="section" Text="{Binding Title}"/>
+          <TextBlock Classes="soft" Text="{Binding Body}" AutomationProperties.LiveSetting="Polite"/>
+          <ProgressBar Value="{Binding Progress}" IsVisible="{Binding IsRunning}" Margin="0,8,0,0" AutomationProperties.Name="{s:T test.running}"/>
+          <Button Classes="primary" Content="{s:T test.start}" Command="{Binding StartCommand}" IsVisible="{Binding CanStart}" Margin="0,8,0,0"/>
+          <WrapPanel IsVisible="{Binding IsAsking}" ItemSpacing="8" LineSpacing="8" Margin="0,8,0,0">
+            <Button Classes="primary" Content="{s:T test.yes}" Command="{Binding YesCommand}"/>
+            <Button Content="{s:T test.again}" Command="{Binding AgainCommand}"/>
+            <Button Content="{s:T test.no}" Command="{Binding NoCommand}"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
       <Border Classes="card" IsVisible="{Binding ShowActivate}">
         <StackPanel Spacing="8">
           <TextBlock Classes="section" Text="{Binding ActivateTitle}"/>

@@ -12,16 +12,20 @@ public static class ReportText
     {
         var text = new StringBuilder();
         var machine = report.Machine;
-        text.AppendLine($"{AppInfo.Name} {report.ServiceVersion}, solo lectura");
+        text.AppendLine($"{AppInfo.Name} {report.ServiceVersion}");
         text.AppendLine($"Marca: {machine.Manufacturer}");
         text.AppendLine($"Modelo: {machine.Model}");
         text.AppendLine($"Placa: {machine.Board}");
         text.AppendLine($"BIOS: {machine.BiosVersion}");
         text.AppendLine($"Tipo: {machine.FormFactor}");
+        text.AppendLine($"Control: {report.Support.Level}, {report.Support.Reason}");
+        if (report.Support.Profile is { } profile) text.AppendLine($"Perfil: {profile.Model}, de {profile.Author}, {profile.Source}, {profile.Trust}");
+        if (report.NeedsRestart) text.AppendLine("Hay un ventilador al 100 % hasta reiniciar.");
+        if (report.Conflicts.Count > 0) text.AppendLine($"Otros programas de ventiladores: {string.Join(", ", report.Conflicts)}");
         text.AppendLine().AppendLine("Sensores");
         foreach (var s in state.Sensors) text.AppendLine($"- {s.Sensor.Name} ({s.Sensor.Kind}): {Value(s.Value)}, {s.Health}");
         text.AppendLine().AppendLine("Ventiladores");
-        foreach (var f in state.Fans) text.AppendLine($"- {f.Fan.Name}: {Value(f.Rpm)} RPM, {Value(f.Percent)} %");
+        foreach (var f in state.Fans) text.AppendLine($"- {f.Fan.Name}: {Value(f.Rpm)} RPM, {Value(f.Percent)} %, {f.State}, controlable: {(f.Fan.IsControllable ? "sí" : "no")}");
         text.AppendLine().AppendLine("Detalles");
         foreach (var note in report.Notes) text.AppendLine($"- {note}");
         return text.ToString();

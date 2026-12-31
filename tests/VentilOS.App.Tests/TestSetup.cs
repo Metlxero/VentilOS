@@ -31,7 +31,12 @@ public sealed class Stage : IDisposable
         Palette.Apply(Application.Current!, Avalonia.Media.Color.Parse(accent));
         Application.Current!.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
         Service = new ControlService(Path.Combine(_folder, "config.json"), machine);
-        if (allow) Service.CompleteSetup(allow: true);
+        if (allow)
+        {
+            Service.CompleteSetup(allow: true);
+            while (Service.UntestedFan is { } fan) Service.SetSetup(fan.Id, f => f with { IsTested = true });
+        }
+
         (Shell, Window) = Open(width, height);
     }
 

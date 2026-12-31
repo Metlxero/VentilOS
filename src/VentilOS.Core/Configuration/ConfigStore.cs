@@ -30,11 +30,12 @@ public sealed class ConfigStore(string path)
         return (backup, ConfigLoadOutcome.RecoveredFromBackup);
     }
 
-    public void Save(AppConfig config)
+    public void Save(AppConfig config) => WriteSafely(path, Export(config));
+
+    /// <summary>Escribe aparte y reemplaza al final: un corte de luz no deja el archivo a medias.</summary>
+    internal static void WriteSafely(string path, string text)
     {
-        var text = Export(config);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        // Se escribe aparte y se reemplaza al final: un corte de luz no deja el archivo a medias.
         var temporary = path + ".tmp";
         using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write, FileShare.None))
         {
@@ -42,29 +43,37 @@ public sealed class ConfigStore(string path)
             stream.Flush(flushToDisk: true);
         }
 
-        if (File.Exists(path)) File.Replace(temporary, path, BackupPath);
+        if (File.Exists(path)) File.Replace(temporary, path, path + ".bak");
         else File.Move(temporary, path);
     }
 
-    public static string Export(AppConfig config) => JsonSerializer.Serialize(config, Json);
+    internal static string Format<T>(T value) => JsonSerializer.Serialize(value, Json);
+
+    /// <exception cref="InvalidDataException">El texto no se entiende.</exception>
+    internal static T Parse<T>(string text)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<T>(text, Json) ?? throw new InvalidDataException("Archivo vacío.");
+        }
+        catch (Exception e) when (e is JsonException or ArgumentException or NotSupportedException)
+        {
+            throw new InvalidDataException("El archivo no es válido: " + e.Message, e);
+        }
+    }
+
+    public static string Export(AppConfig config) => Format(config);
 
     /// <exception cref="InvalidDataException">El texto no es una configuración válida.</exception>
     public static AppConfig Import(string text)
     {
-        try
-        {
-            var config = JsonSerializer.Deserialize<AppConfig>(text, Json) ?? throw new InvalidDataException("Archivo vacío.");
-            if (config.SchemaVersion != AppConfig.CurrentSchema)
-                throw new InvalidDataException($"Versión de configuración no compatible: {config.SchemaVersion}.");
-            if (config.CustomProfiles.Any(p => p is null || string.IsNullOrWhiteSpace(p.Id) || p.Fans is null || p.Fans.Values.Any(f => f is null))
-                || config.CustomProfiles.DistinctBy(p => p.Id).Count() != config.CustomProfiles.Count)
-                throw new InvalidDataException("Hay perfiles inválidos o repetidos.");
-            return config;
-        }
-        catch (Exception e) when (e is JsonException or ArgumentException or NotSupportedException)
-        {
-            throw new InvalidDataException("La configuración no es válida: " + e.Message, e);
-        }
+        var config = Parse<AppConfig>(text);
+        if (config.SchemaVersion != AppConfig.CurrentSchema)
+            throw new InvalidDataException($"Versión de configuración no compatible: {config.SchemaVersion}.");
+        if (config.CustomProfiles.Any(p => p is null || string.IsNullOrWhiteSpace(p.Id) || p.Fans is null || p.Fans.Values.Any(f => f is null))
+            || config.CustomProfiles.DistinctBy(p => p.Id).Count() != config.CustomProfiles.Count)
+            throw new InvalidDataException("Hay perfiles inválidos o repetidos.");
+        return config;
     }
 
     // Un archivo bloqueado o sin permisos no está dañado: ese error llega a quien llama.

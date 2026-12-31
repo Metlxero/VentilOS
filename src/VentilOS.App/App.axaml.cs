@@ -182,8 +182,7 @@ public sealed class App : Application
             s.Sensor is { Component: ComponentKind.Cpu, Kind: SensorKind.Temperature, IsPrimary: true })?.Value;
         var text = processor is { } t ? Math.Round(t).ToString("0") : "–";
         var active = _service.Config.ActiveProfileId;
-        var name = Texts.Has("key." + active) ? Texts.Get("key." + active)
-            : _service.CustomProfiles.FirstOrDefault(p => p.Id == active)?.Name ?? Texts.Get("details.custom");
+        var name = _service.ProfileName(active);
 
         _tray.ToolTipText = $"{AppInfo.Name}: {Wording.Temperature(processor)}, {name}";
         foreach (var item in _menu.Items.OfType<NativeMenuItem>().Where(i => i.ToggleType == MenuItemToggleType.Radio))

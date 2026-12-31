@@ -55,6 +55,16 @@ public static partial class SensorMap
         return result;
     }
 
+    /// <summary>
+    /// Mando que mueve un ventilador: el del mismo nombre o, si no hay, el del mismo número. La librería no
+    /// garantiza la pareja, y por eso cada ventilador de placa se comprueba antes de poder bajarlo.
+    /// </summary>
+    public static RawSensor? ControlFor(RawSensor fan, IEnumerable<RawSensor> raw)
+    {
+        var controls = raw.Where(r => r.Kind == ReadingKind.Control && r.HardwareId == fan.HardwareId).ToArray();
+        return controls.FirstOrDefault(c => c.Name == fan.Name) ?? controls.FirstOrDefault(c => c.Index == fan.Index);
+    }
+
     private static IEnumerable<(RawSensor, SensorDescriptor)> Cpu(RawSensor[] sensors)
     {
         var main = CpuMain.Select(name => sensors.FirstOrDefault(s => s.Name == name)).FirstOrDefault(s => s is not null);

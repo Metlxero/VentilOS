@@ -1,5 +1,6 @@
 using System.IO.Pipes;
-using VentilOS.Core.Hardware;
+using System.Threading.Channels;
+using VentilOS.Core.Control;
 
 namespace VentilOS.Core.Ipc;
 
@@ -14,15 +15,18 @@ public enum FeedStatus
     Incompatible,
 }
 
-public sealed record FeedState(FeedStatus Status, HardwareReport? Report, HardwareSnapshot? Snapshot);
+/// <param name="Reply">Última respuesta del servicio a una orden de esta aplicación.</param>
+public sealed record FeedState(FeedStatus Status, HardwareReport? Report = null, ControlState? Control = null, CommandReply? Reply = null);
 
-/// <summary>Recibe las lecturas del servicio y se vuelve a conectar solo.</summary>
+/// <summary>Recibe el estado del servicio, le envía órdenes y se vuelve a conectar solo.</summary>
 public sealed class FeedClient : IDisposable
 {
     private readonly string _pipe;
     private readonly TimeSpan _retry;
     private readonly CancellationTokenSource _stop = new();
-    private FeedState _state = new(FeedStatus.Connecting, null, null);
+    private FeedState _state = new(FeedStatus.Connecting);
+    private Channel<CommandMessage>? _outgoing;
+    private long _number;
 
     public FeedClient(string pipe = FeedProtocol.PipeName, TimeSpan? retry = null)
     {
@@ -33,6 +37,14 @@ public sealed class FeedClient : IDisposable
 
     public FeedState State => Volatile.Read(ref _state);
 
+    /// <summary>Envía una orden sin esperar. Si no hay conexión se descarta: no debe aplicarse más tarde por sorpresa.</summary>
+    /// <returns>Número de la orden, para reconocer su respuesta. Null si no se envió.</returns>
+    public long? Send(ControlCommand command)
+    {
+        var number = Interlocked.Increment(ref _number);
+        return Volatile.Read(ref _outgoing)?.Writer.TryWrite(new CommandMessage(FeedProtocol.Version, number, command)) == true ? number : null;
+    }
+
     public void Dispose() => _stop.Cancel();
 
     private async Task RunAsync()
@@ -42,11 +54,11 @@ public sealed class FeedClient : IDisposable
             var status = FeedStatus.Unavailable;
             try
             {
-                await using var pipe = new NamedPipeClientStream(".", _pipe, PipeDirection.In, PipeOptions.Asynchronous);
+                await using var pipe = new NamedPipeClientStream(".", _pipe, PipeDirection.InOut, PipeOptions.Asynchronous);
                 await pipe.ConnectAsync(_retry, _stop.Token);
                 // Conectado, pero la primera lectura puede tardar unos segundos.
-                Volatile.Write(ref _state, new FeedState(FeedStatus.Connecting, null, null));
-                if (!await ReceiveAsync(pipe)) status = FeedStatus.Incompatible;
+                Volatile.Write(ref _state, new FeedState(FeedStatus.Connecting));
+                if (!await TalkAsync(pipe)) status = FeedStatus.Incompatible;
             }
             catch (Exception e) when (e is IOException or TimeoutException or UnauthorizedAccessException
                                           or InvalidDataException or OperationCanceledException)
@@ -54,7 +66,7 @@ public sealed class FeedClient : IDisposable
                 // Se informa como no disponible y se reintenta.
             }
 
-            Volatile.Write(ref _state, new FeedState(status, null, null));
+            Volatile.Write(ref _state, new FeedState(status));
             try
             {
                 await Task.Delay(_retry, _stop.Token);
@@ -67,34 +79,54 @@ public sealed class FeedClient : IDisposable
     }
 
     /// <returns>Falso si el servicio usa otra versión del formato.</returns>
-    private async Task<bool> ReceiveAsync(Stream pipe)
+    private async Task<bool> TalkAsync(Stream pipe)
     {
-        var pending = new List<byte>();
-        var buffer = new byte[16 * 1024];
-        while (true)
+        using var ended = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        var outgoing = Channel.CreateBounded<CommandMessage>(64);
+        var sending = SendAsync(pipe, outgoing.Reader, ended.Token);
+        try
         {
-            var count = await pipe.ReadAsync(buffer, _stop.Token);
-            if (count == 0) return true;
-            var start = 0;
-            for (var i = 0; i < count; i++)
+            var lines = new LineReader(pipe);
+            while (await lines.ReadAsync(_stop.Token) is { } line)
             {
-                if (buffer[i] != (byte)'\n') continue;
-                pending.AddRange(buffer.AsSpan(start, i - start));
-                start = i + 1;
-                var message = FeedProtocol.Read(pending.ToArray());
-                pending.Clear();
+                var message = FeedProtocol.Read(line);
                 if (message.Version != FeedProtocol.Version) return false;
                 Accept(message);
+                Volatile.Write(ref _outgoing, outgoing);
             }
 
-            pending.AddRange(buffer.AsSpan(start, count - start));
-            if (pending.Count > FeedProtocol.MaximumLine) throw new InvalidDataException("Mensaje demasiado largo.");
+            return true;
+        }
+        finally
+        {
+            Volatile.Write(ref _outgoing, null);
+            await ended.CancelAsync();
+            try
+            {
+                await sending;
+            }
+            catch (Exception e) when (e is OperationCanceledException or IOException or ObjectDisposedException)
+            {
+                // El canal ya se cerró.
+            }
         }
     }
 
-    private void Accept(FeedMessage message)
+    private static async Task SendAsync(Stream pipe, ChannelReader<CommandMessage> outgoing, CancellationToken stop)
     {
-        if (message.Report is { } report) Volatile.Write(ref _state, new FeedState(FeedStatus.Connected, report, null));
-        else if (_state.Report is not null) Volatile.Write(ref _state, _state with { Snapshot = message.Snapshot });
+        await foreach (var message in outgoing.ReadAllAsync(stop))
+        {
+            await pipe.WriteAsync(FeedProtocol.Write(message), stop);
+            await pipe.FlushAsync(stop);
+        }
     }
+
+    private void Accept(FeedMessage message) => Volatile.Write(ref _state, message switch
+    {
+        { Report: { } report } => _state with { Report = report, Control = null },
+        // Hasta tener el primer estado no hay nada que mostrar.
+        { State: { } state } when _state.Report is not null => _state with { Status = FeedStatus.Connected, Control = state },
+        { Reply: { } reply } => _state with { Reply = reply },
+        _ => _state,
+    });
 }

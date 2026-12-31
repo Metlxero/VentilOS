@@ -6,6 +6,7 @@ namespace VentilOS.Core.Control;
 [JsonDerivedType(typeof(AutomaticSetting), "automatic")]
 [JsonDerivedType(typeof(FixedSetting), "fixed")]
 [JsonDerivedType(typeof(CurveSetting), "curve")]
+[JsonDerivedType(typeof(QuietSetting), "quiet")]
 public abstract record FanSetting;
 
 /// <summary>El BIOS o firmware decide la velocidad.</summary>
@@ -46,4 +47,35 @@ public sealed record CurveSetting : FanSetting
     public double Hysteresis { get; }
     public double RampUp { get; }
     public double RampDown { get; }
+}
+
+/// <summary>Lo más silencioso posible sin pasar de una temperatura.</summary>
+public sealed record QuietSetting : FanSetting
+{
+    public const double LowestLimit = 50;
+    public const double HighestLimit = 85;
+
+    // Se empieza a subir un poco antes del límite para no llegar a tocarlo.
+    private const double Anticipation = 2;
+    private const double PercentPerDegree = 0.6;
+    private const double FastestUp = 10;
+    private const double FastestDown = 0.5;
+
+    [JsonConstructor]
+    public QuietSetting(double limit, SensorMix source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!(limit is >= LowestLimit and <= HighestLimit)) throw new ArgumentOutOfRangeException(nameof(limit));
+        (Limit, Source) = (limit, source);
+    }
+
+    public double Limit { get; }
+    public SensorMix Source { get; }
+
+    /// <summary>Sube rápido y baja despacio, para que el ruido no vaya y venga.</summary>
+    public double Next(double current, double temperature, TimeSpan elapsed)
+    {
+        var rate = Math.Clamp((temperature - (Limit - Anticipation)) * PercentPerDegree, -FastestDown, FastestUp);
+        return Math.Clamp(current + rate * Math.Max(0, elapsed.TotalSeconds), 0, 100);
+    }
 }

@@ -1,4 +1,5 @@
 using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 using VentilOS.Core.Hardware;
 using VentilOS.Windows;
@@ -57,20 +58,45 @@ public class WindowsReadingTests
         Assert.Equal([51, 30, 40.5], HpSensors.Temperatures(rows).Select(t => Math.Round(t.Celsius!.Value, 1)));
     }
 
-    /// <summary>El código que corre con privilegios no contiene ninguna llamada para cambiar un ventilador.</summary>
+    /// <summary>Solo una clase puede llamar a los métodos que cambian una velocidad.</summary>
     [Theory]
-    [InlineData("VentilOS.Windows.dll")]
-    [InlineData("VentilOS.Service.dll")]
-    public void Service_cannot_change_a_fan(string file)
+    [InlineData("VentilOS.Windows.dll", new[] { "BoardFans" })]
+    [InlineData("VentilOS.Service.dll", new string[0])]
+    public void Only_one_class_can_change_a_fan(string file, string[] expected)
     {
         using var image = new PEReader(File.OpenRead(Path.Combine(AppContext.BaseDirectory, file)));
         var metadata = image.GetMetadataReader();
-        var members = metadata.MemberReferences.Select(h => metadata.GetString(metadata.GetMemberReference(h).Name)).ToArray();
-        var types = metadata.TypeReferences.Select(h => metadata.GetString(metadata.GetTypeReference(h).Name)).ToArray();
-        Assert.Contains("ToString", members);
-        Assert.Empty(members.Intersect(["SetSoftware", "SetDefault", "get_Control", "SetFanPercent", "WriteSmBus", "Execute", "ExecuteHr"]));
-        Assert.DoesNotContain("IControl", types);
-        Assert.DoesNotContain("PawnIo", types);
+        var forbidden = metadata.MemberReferences
+            .Where(h => metadata.GetString(metadata.GetMemberReference(h).Name) is "SetSoftware" or "SetDefault")
+            .Select(h => MetadataTokens.GetToken(h)).ToArray();
+        Assert.Equal(expected.Length > 0, forbidden.Length > 0);
+        var callers = new SortedSet<string>();
+        foreach (var handle in metadata.MethodDefinitions)
+        {
+            var method = metadata.GetMethodDefinition(handle);
+            if (method.RelativeVirtualAddress == 0) continue;
+            var code = image.GetMethodBody(method.RelativeVirtualAddress).GetILBytes()!;
+            // call, callvirt y ldftn llevan detrás el identificador del método.
+            for (var i = 0; i + 4 < code.Length; i++)
+                if (code[i] is 0x28 or 0x6F or 0x06 or 0x07 && forbidden.Contains(BitConverter.ToInt32(code, i + 1)))
+                {
+                    var type = metadata.GetTypeDefinition(method.GetDeclaringType());
+                    while (!type.GetDeclaringType().IsNil) type = metadata.GetTypeDefinition(type.GetDeclaringType());
+                    callers.Add(metadata.GetString(type.Name));
+                }
+        }
+
+        Assert.Equal(expected, callers);
+    }
+
+    [Fact]
+    public void Fan_is_paired_with_its_own_control()
+    {
+        var fan = Raw(DeviceKind.Board, "CPU Fan", ReadingKind.Fan, index: 1);
+        RawSensor byName = Raw(DeviceKind.Board, "CPU Fan", ReadingKind.Control, index: 0), byIndex = Raw(DeviceKind.Board, "Fan #2", ReadingKind.Control, index: 1);
+        Assert.Equal(byName, SensorMap.ControlFor(fan, [fan, byIndex, byName]));
+        Assert.Equal(byIndex, SensorMap.ControlFor(fan, [fan, byIndex]));
+        Assert.Null(SensorMap.ControlFor(fan, [fan, byName with { HardwareId = "otra" }]));
     }
 
     /// <summary>Ninguna dependencia trae un driver propio dentro, en especial WinRing0.</summary>

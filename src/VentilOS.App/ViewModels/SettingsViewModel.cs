@@ -103,7 +103,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         Message = _service.SaveFailed ? Texts.Get("settings.savefailed") : null;
     }
 
-    [RelayCommand] private void Grant() => _service.CompleteSetup(allow: true);
+    [RelayCommand] private void Grant() => _service.AskToControl();
     [RelayCommand] private void Revoke() => _service.Revoke();
 
     [RelayCommand] private async Task RemoveReader()

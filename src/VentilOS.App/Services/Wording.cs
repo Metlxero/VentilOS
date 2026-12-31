@@ -1,3 +1,4 @@
+using VentilOS.Core.Control;
 using VentilOS.Core.Hardware;
 using VentilOS.Core.Machine;
 
@@ -51,9 +52,18 @@ public static class Wording
         SupportReason.VendorMethod or SupportReason.ExactProfile => "support.laptop",
         SupportReason.ModelNotInCatalog => "support.notincatalog",
         SupportReason.ModelUnknown => "support.unknown",
-        SupportReason.ReadOnlyVersion => "support.version",
+        SupportReason.ProfileNotConfirmed => "support.notconfirmed",
+        SupportReason.DriverMissing => "support.driver",
         SupportReason.NoDesktopController => "support.nocontroller",
         _ => "support.unsafe",
+    });
+
+    public static string Refusal(CommandResult result) => Texts.Get(result switch
+    {
+        CommandResult.TooHot => "refusal.hot",
+        CommandResult.TestRequired => "refusal.test",
+        CommandResult.UnknownSensor => "refusal.sensor",
+        _ => "refusal.other",
     });
 
     public static string MachineName(MachineIdentity machine)

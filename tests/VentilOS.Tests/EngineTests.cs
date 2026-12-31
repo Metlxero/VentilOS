@@ -56,7 +56,7 @@ public class EngineTests
     {
         var bench = new Bench();
         Assert.Equal(CommandResult.ConsentRequired, bench.Engine.Propose(Fan, new FixedSetting(50)));
-        bench.Engine.ApplyProfile(BuiltInProfiles.Create(bench.Hardware).Single(p => p.Id == BuiltInProfiles.MaximumId));
+        bench.Engine.ApplyProfile(BuiltInProfiles.Create(bench.Hardware.Sensors, bench.Hardware.Fans).Single(p => p.Id == BuiltInProfiles.MaximumId));
         bench.Hardware.SetSensor("cpu.package", 99);
         bench.Run(30);
         Assert.Empty(bench.Hardware.Writes);
@@ -378,7 +378,7 @@ public class EngineTests
         {
             var bench = new Bench();
             foreach (var fan in bench.Hardware.Fans) bench.Engine.EnableControl(fan.Id);
-            Assert.Equal(CommandResult.Accepted, bench.Engine.ApplyProfile(BuiltInProfiles.Create(bench.Hardware).Single(p => p.Id == id)));
+            Assert.Equal(CommandResult.Accepted, bench.Engine.ApplyProfile(BuiltInProfiles.Create(bench.Hardware.Sensors, bench.Hardware.Fans).Single(p => p.Id == id)));
             bench.Hardware.Load = 40;
             bench.Run(300);
             Assert.False(bench.State.IsCritical);

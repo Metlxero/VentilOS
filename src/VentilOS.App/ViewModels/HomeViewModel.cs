@@ -3,7 +3,6 @@ using CommunityToolkit.Mvvm.Input;
 using VentilOS.App.Services;
 using VentilOS.Core.Control;
 using VentilOS.Core.Hardware;
-using VentilOS.Core.Machine;
 using VentilOS.Core.Ipc;
 using VentilOS.Core.Safety;
 
@@ -43,6 +42,61 @@ public sealed partial class FanLine(string name) : ObservableObject
     [ObservableProperty] public partial string Value { get; set; } = "–";
 }
 
+/// <summary>Comprueba con la persona que un ventilador responde.</summary>
+public sealed partial class FanTest(ControlService service, FanDescriptor fan) : ObservableObject
+{
+    private double? _before;
+    private double? _highest;
+
+    public string Title => Texts.Format("test.title", service.FanName(fan));
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanStart))] public partial bool IsRunning { get; set; }
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(CanStart))] public partial bool IsAsking { get; set; }
+    [ObservableProperty] public partial double Progress { get; set; }
+    [ObservableProperty] public partial string Body { get; set; } = Texts.Get("test.body");
+    public bool CanStart => !IsRunning && !IsAsking;
+
+    [RelayCommand] private void Start()
+    {
+        _before = Status(service.State)?.Rpm;
+        _highest = null;
+        service.Identify(fan.Id);
+    }
+
+    [RelayCommand] private void Yes() => service.SetSetup(fan.Id, s => s with { IsTested = true });
+
+    /// <summary>No se sabe qué mueve ese mando: se deja en automático.</summary>
+    [RelayCommand] private void No() => service.SetPermission(fan.Id, false);
+
+    [RelayCommand] private void Again()
+    {
+        IsAsking = false;
+        Start();
+    }
+
+    public void Update(EngineState state)
+    {
+        var run = Status(state)?.Run;
+        if (run is not null)
+        {
+            (IsRunning, IsAsking, Progress) = (true, false, run.Progress * 100);
+            if (Status(state)?.Rpm is { } rpm) _highest = Math.Max(_highest ?? 0, rpm);
+            Body = Texts.Get("test.running");
+            return;
+        }
+
+        if (!IsRunning) return;
+        IsRunning = false;
+        var last = service.Events.LastOrDefault(e => e.TargetId == fan.Id && e.Code is EngineEventCode.RunFinished or EngineEventCode.RunAborted);
+        IsAsking = last?.Code == EngineEventCode.RunFinished;
+        Body = !IsAsking ? Texts.Get("test.aborted")
+            : _before is { } from && _highest is { } to ? Texts.Format("test.ask.rpm", Wording.Number(from), Wording.Number(to))
+            : Texts.Get("test.ask");
+    }
+
+    private FanStatus? Status(EngineState state) => state.Fans.FirstOrDefault(f => f.Fan.Id == fan.Id);
+}
+
 /// <summary>Pantalla principal: cómo está la computadora y las teclas de velocidad.</summary>
 public sealed partial class HomeViewModel : ObservableObject
 {
@@ -69,18 +123,19 @@ public sealed partial class HomeViewModel : ObservableObject
 
         foreach (var kind in Shown)
         {
-            var sensors = service.Hardware.Sensors
+            var sensors = service.Sensors
                 .Where(s => s is { Kind: SensorKind.Temperature, IsPrimary: true } && s.Component == kind).ToArray();
             // La RAM siempre aparece: si el equipo no la mide, se explica.
-            if (sensors.Length == 0 && (kind != ComponentKind.Memory || service.Hardware.Sensors.Count == 0)) continue;
+            if (sensors.Length == 0 && (kind != ComponentKind.Memory || service.Sensors.Count == 0)) continue;
             _temperatures.Add((new TemperatureItem(Texts.Get("component." + kind.ToString().ToLowerInvariant())),
                 [.. sensors.Select(s => s.Id)], kind));
         }
 
-        foreach (var fan in service.Hardware.Fans.Skip(1).Take(MaximumOtherFans))
+        foreach (var fan in service.Fans.Skip(1).Take(MaximumOtherFans))
             _others.Add((new FanLine(service.FanName(fan)), fan.Id));
-        var hidden = service.Hardware.Fans.Count - 1 - MaximumOtherFans;
+        var hidden = service.Fans.Count - 1 - MaximumOtherFans;
         MoreFans = hidden > 0 ? Texts.Format("home.more", hidden) : null;
+        if (_service is { CanControl: true, UntestedFan: { } untested }) Test = new FanTest(service, untested);
         Update();
     }
 
@@ -91,7 +146,14 @@ public sealed partial class HomeViewModel : ObservableObject
     public bool HasTemperatures => _temperatures.Count > 0;
     public string? MoreFans { get; }
 
-    public bool ShowKeys => _service is { CanControl: true, HasPermission: true };
+    public bool ShowKeys => _service is { CanControl: true, HasReadyFan: true };
+
+    /// <summary>Un ventilador nuevo se sube primero al máximo, y solo se podrá bajar si se comprobó que obedece.</summary>
+    public FanTest? Test { get; }
+    public bool ShowTest => Test is not null;
+    public bool ShowRestart => _service.Report is { NeedsRestart: true };
+    public bool ShowConflict => _service.Report is { Conflicts.Count: > 0 };
+    public string ConflictBody => Texts.Format("home.conflict.body", string.Join(", ", _service.Report?.Conflicts ?? []));
     public bool ShowPermission => _service is { CanControl: true, HasPermission: false };
     public bool ShowReadOnly => !_service.CanControl && _service.Link == FeedStatus.Connected;
 
@@ -111,9 +173,9 @@ public sealed partial class HomeViewModel : ObservableObject
             _ => null,
         };
     }
-    public string ReadOnlyTitle => Texts.Get(_service.Hardware.Sensors.Count + _service.Hardware.Fans.Count == 0
+    public string ReadOnlyTitle => Texts.Get(_service.Sensors.Count + _service.Fans.Count == 0
         ? "home.nothing.title"
-        : _service.Support.Reason == SupportReason.ReadOnlyVersion ? "home.version.title" : "home.readonly.title");
+        : "home.readonly.title");
     public string SupportText => Wording.Support(_service.Support.Reason);
 
     [ObservableProperty] public partial string Headline { get; set; } = "";
@@ -128,11 +190,12 @@ public sealed partial class HomeViewModel : ObservableObject
     [ObservableProperty] public partial string? AlertBody { get; set; }
     [ObservableProperty] public partial bool AlertIsSerious { get; set; }
 
-    [RelayCommand] private void Allow() => _service.CompleteSetup(allow: true);
+    [RelayCommand] private void Allow() => _service.AskToControl();
 
     public void Update()
     {
         var state = _service.State;
+        Test?.Update(state);
         IsStill = _service.Config.ReduceMotion;
 
         foreach (var (item, sensors, kind) in _temperatures)

@@ -52,14 +52,16 @@ public sealed partial class FanEditor : ObservableObject
 
     private readonly ControlService _service;
     private readonly FanDescriptor _fan;
+    private string? _measured;
 
     public FanEditor(ControlService service, FanDescriptor fan)
     {
         _service = service;
         _fan = fan;
         Name = service.FanName(fan);
+        IsPump = fan.Kind == FanKind.Pump;
         IsAllowed = service.Config.ControlledFans.Contains(fan.Id);
-        Sources = [.. service.Hardware.Sensors.Where(s => s.Kind == SensorKind.Temperature)
+        Sources = [.. service.Sensors.Where(s => s.Kind == SensorKind.Temperature)
             .Select(s => new SourceChoice(s.Id, service.SensorName(s)) { IsChosen = s is { IsPrimary: true, Component: ComponentKind.Cpu } })];
         Mixes = [new(MixMode.Maximum, Texts.Get("mix.maximum")), new(MixMode.Average, Texts.Get("mix.average")), new(MixMode.Weighted, Texts.Get("mix.weighted"))];
         Mix = Mixes[0];
@@ -80,7 +82,6 @@ public sealed partial class FanEditor : ObservableObject
     public string? Notice => _fan switch
     {
         { IsControllable: true, CanRestore: false } => Texts.Get("details.norestore"),
-        _ when _service.Support.Reason == VentilOS.Core.Machine.SupportReason.ReadOnlyVersion => Texts.Get("details.version"),
         _ when !CanControl => Texts.Get("details.readonly"),
         { Kind: FanKind.Pump } => Texts.Get("details.pump"),
         _ => null,
@@ -96,7 +97,7 @@ public sealed partial class FanEditor : ObservableObject
     [ObservableProperty] public partial bool IsAllowed { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAutomatic), nameof(IsFixed), nameof(IsCurve))]
+    [NotifyPropertyChangedFor(nameof(IsAutomatic), nameof(IsFixed), nameof(IsCurve), nameof(IsQuiet), nameof(UsesSensors))]
     public partial string Mode { get; set; } = "automatic";
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(PercentText))] public partial double Percent { get; set; } = 50;
@@ -112,6 +113,34 @@ public sealed partial class FanEditor : ObservableObject
     public bool IsAutomatic { get => Mode == "automatic"; set { if (value) Mode = "automatic"; } }
     public bool IsFixed { get => Mode == "fixed"; set { if (value) Mode = "fixed"; } }
     public bool IsCurve { get => Mode == "curve"; set { if (value) Mode = "curve"; } }
+    public bool IsQuiet { get => Mode == "quiet"; set { if (value) Mode = "quiet"; } }
+    public bool UsesSensors => IsCurve || IsQuiet;
+    public double LowestLimit => QuietSetting.LowestLimit;
+    public double HighestLimit => QuietSetting.HighestLimit;
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(LimitText))] public partial double Limit { get; set; } = 70;
+    public string LimitText => $"{Limit:0} °C";
+
+    /// <summary>Se puede ajustar: hay permiso y ya se comprobó que responde.</summary>
+    public bool CanAdjust => IsAllowed && !_service.NeedsTest(_fan.Id);
+    public bool NeedsTest => IsAllowed && _service.NeedsTest(_fan.Id);
+    public bool CanMeasure => CanAdjust && _fan is { ReportsRpm: true, Kind: not FanKind.Pump };
+    public string? MeasuredText => _service.Plan.Setups.GetValueOrDefault(_fan.Id)?.Measurement is { } m
+        ? Texts.Format("details.measured", Wording.Number(m.StartPercent), Wording.Number(m.MaximumRpm)) : null;
+
+    [ObservableProperty] public partial bool IsPump { get; set; }
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(IsIdle))] public partial bool IsRunning { get; set; }
+    [ObservableProperty] public partial double Progress { get; set; }
+    public bool IsIdle => !IsRunning;
+
+    partial void OnIsPumpChanged(bool value)
+    {
+        if (value != (_fan.Kind == FanKind.Pump)) _service.SetSetup(_fan.Id, s => s with { IsPump = value });
+    }
+
+    [RelayCommand] private void Identify() => _service.Identify(_fan.Id);
+    [RelayCommand] private void Measure() => _service.Measure(_fan.Id);
+    [RelayCommand] private void Stop() => _service.StopRun(_fan.Id);
+
     public string PercentText => $"{Percent:0} %";
 
     partial void OnMixChanged(MixChoice value) => RefreshSources();
@@ -136,7 +165,15 @@ public sealed partial class FanEditor : ObservableObject
 
     public void Update(EngineState state)
     {
-        Reading = HomeViewModel.Reading(state.Fans.First(f => f.Fan.Id == _fan.Id));
+        var status = state.Fans.First(f => f.Fan.Id == _fan.Id);
+        Reading = HomeViewModel.Reading(status);
+        (IsRunning, Progress) = (status.Run is not null, (status.Run?.Progress ?? 0) * 100);
+        if (_measured != MeasuredText)
+        {
+            _measured = MeasuredText;
+            OnPropertyChanged(nameof(MeasuredText));
+        }
+
         Temperature = BuildMix()?.Evaluate(id => state.Sensors.FirstOrDefault(s => s.Sensor.Id == id)?.Value);
     }
 
@@ -150,19 +187,27 @@ public sealed partial class FanEditor : ObservableObject
             case CurveSetting curve:
                 Mode = "curve";
                 Points = curve.Curve.Points;
-                Mix = Mixes.First(m => m.Mode == curve.Source.Mode);
-                foreach (var source in Sources)
-                {
-                    var input = curve.Source.Inputs.FirstOrDefault(i => i.SensorId == source.Id);
-                    source.IsChosen = input is not null;
-                    source.Weight = (decimal)(input?.Weight ?? 1);
-                }
-
+                Choose(curve.Source);
                 (Hysteresis, RampUp, RampDown) = ((decimal)curve.Hysteresis, (decimal)curve.RampUp, (decimal)curve.RampDown);
+                break;
+            case QuietSetting quiet:
+                (Mode, Limit) = ("quiet", quiet.Limit);
+                Choose(quiet.Source);
                 break;
             default:
                 Mode = "automatic";
                 break;
+        }
+    }
+
+    private void Choose(SensorMix mix)
+    {
+        Mix = Mixes.First(m => m.Mode == mix.Mode);
+        foreach (var source in Sources)
+        {
+            var input = mix.Inputs.FirstOrDefault(i => i.SensorId == source.Id);
+            source.IsChosen = input is not null;
+            source.Weight = (decimal)(input?.Weight ?? 1);
         }
     }
 
@@ -171,7 +216,7 @@ public sealed partial class FanEditor : ObservableObject
         if (IsAutomatic) return AutomaticSetting.Instance;
         if (IsFixed) return new FixedSetting(Math.Round(Math.Clamp(Percent, Floor, 100)));
         if (BuildMix() is { } mix)
-            return new CurveSetting(new FanCurve(Points), mix, (double)(Hysteresis ?? 3), (double)(RampUp ?? 10), (double)(RampDown ?? 4));
+            return IsQuiet ? new QuietSetting(Math.Round(Limit), mix) : new CurveSetting(new FanCurve(Points), mix, (double)(Hysteresis ?? 3), (double)(RampUp ?? 10), (double)(RampDown ?? 4));
         Problem = Texts.Get("details.pick");
         return null;
     }
@@ -199,9 +244,9 @@ public sealed partial class DetailsViewModel : ObservableObject
     public DetailsViewModel(ControlService service, string? selectedFan)
     {
         _service = service;
-        Fans = [.. service.Hardware.Fans.Select(f => new FanEditor(service, f))];
+        Fans = [.. service.Fans.Select(f => new FanEditor(service, f))];
         SelectedFan = Fans.FirstOrDefault(f => f.Id == selectedFan) ?? Fans.FirstOrDefault();
-        _sensors = [.. service.Hardware.Sensors.Select(s => (
+        _sensors = [.. service.Sensors.Select(s => (
             new SensorRow(service.SensorName(s), s.Kind switch { SensorKind.Temperature => "°C", SensorKind.Power => "W", _ => "%" }), s.Id))];
         LoadProfiles();
         Update();

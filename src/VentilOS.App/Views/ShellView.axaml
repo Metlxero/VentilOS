@@ -42,6 +42,14 @@
       </Grid>
     </Border>
 
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,0"
+            Padding="32,16" IsVisible="{Binding Refusal, Converter={x:Static ObjectConverters.IsNotNull}}" AutomationProperties.LiveSetting="Polite">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+        <TextBlock Text="{Binding Refusal}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Content="{s:T refusal.close}" Command="{Binding CloseRefusalCommand}"/>
+      </Grid>
+    </Border>
+
     <ContentControl Content="{Binding Content}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
   </DockPanel>
 </UserControl>

@@ -4,9 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <SupportedPlatform Include="windows" />
-    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatform">
-      <_Parameter1>windows</_Parameter1>
-    </AssemblyAttribute>
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.16" />
     <ProjectReference Include="..\VentilOS.Windows\VentilOS.Windows.csproj" />
   </ItemGroup>

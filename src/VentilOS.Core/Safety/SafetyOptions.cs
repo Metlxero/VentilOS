@@ -23,6 +23,9 @@ public sealed record SafetyOptions
     /// <summary>Un cambio manual se revierte si no se confirma en este tiempo.</summary>
     public TimeSpan ConfirmationTimeout { get; init; } = TimeSpan.FromSeconds(15);
 
+    /// <summary>Por encima de esto no se empieza ni se sigue una prueba de ventilador.</summary>
+    public double RunLimit { get; init; } = 75;
+
     public TimeSpan StaleAfter { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>Un valor idéntico durante este tiempo es sospechoso si además la carga cambió mucho.</summary>

@@ -55,13 +55,29 @@
             <TextBlock Classes="soft" Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}"/>
             <CheckBox Content="{s:T details.allow}" IsChecked="{Binding IsAllowed}" IsVisible="{Binding CanControl}"/>
 
-            <StackPanel Spacing="20" IsVisible="{Binding IsAllowed}">
+            <TextBlock Classes="soft" Text="{s:T details.needstest}" IsVisible="{Binding NeedsTest}"/>
+
+            <StackPanel Spacing="12" IsVisible="{Binding CanAdjust}">
+              <CheckBox Content="{s:T details.ispump}" IsChecked="{Binding IsPump}"/>
+              <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding IsIdle}">
+                <Button Content="{s:T details.identify}" Command="{Binding IdentifyCommand}" ToolTip.Tip="{s:T details.identify.about}"/>
+                <Button Content="{s:T details.measure}" Command="{Binding MeasureCommand}" IsVisible="{Binding CanMeasure}" ToolTip.Tip="{s:T details.measure.about}"/>
+              </WrapPanel>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding IsRunning}">
+                <ProgressBar Value="{Binding Progress}" VerticalAlignment="Center" AutomationProperties.Name="{s:T details.running}"/>
+                <Button Grid.Column="1" Content="{s:T details.stop}" Command="{Binding StopCommand}"/>
+              </Grid>
+              <TextBlock Classes="muted" Text="{Binding MeasuredText}" TextWrapping="Wrap" IsVisible="{Binding MeasuredText, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            </StackPanel>
+
+            <StackPanel Spacing="20" IsVisible="{Binding CanAdjust}">
               <StackPanel Spacing="4">
                 <TextBlock Classes="muted" Text="{s:T details.mode}"/>
                 <WrapPanel ItemSpacing="20">
                   <RadioButton GroupName="mode" Content="{s:T mode.automatic}" IsChecked="{Binding IsAutomatic}"/>
                   <RadioButton GroupName="mode" Content="{s:T mode.fixed}" IsChecked="{Binding IsFixed}"/>
                   <RadioButton GroupName="mode" Content="{s:T mode.curve}" IsChecked="{Binding IsCurve}"/>
+                  <RadioButton GroupName="mode" Content="{s:T mode.quiet}" IsChecked="{Binding IsQuiet}"/>
                 </WrapPanel>
               </StackPanel>
 
@@ -76,8 +92,17 @@
                 <TextBlock Classes="muted" Text="{Binding FloorText}"/>
               </StackPanel>
 
-              <StackPanel IsVisible="{Binding IsCurve}" Spacing="20">
-                <StackPanel Spacing="8">
+              <StackPanel IsVisible="{Binding IsQuiet}">
+                <TextBlock Classes="soft" Text="{s:T mode.quiet.about}" Margin="0,0,0,8"/>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{s:T details.limit}"/>
+                  <TextBlock Grid.Column="1" Classes="number" Text="{Binding LimitText}" FontWeight="Medium"/>
+                </Grid>
+                <Slider Minimum="{Binding LowestLimit}" Maximum="{Binding HighestLimit}" Value="{Binding Limit}" SmallChange="1" LargeChange="5" AutomationProperties.Name="{s:T details.limit}"/>
+              </StackPanel>
+
+              <StackPanel IsVisible="{Binding UsesSensors}" Spacing="20">
+                <StackPanel Spacing="8" IsVisible="{Binding IsCurve}">
                   <c:CurveEditor Height="260" Points="{Binding Points}" Temperature="{Binding Temperature}" Floor="{Binding Floor}"
                                  AutomationProperties.Name="{s:T details.curve.name}"/>
                   <TextBlock Classes="muted" Text="{s:T details.curve.help}"/>
@@ -105,7 +130,7 @@
                   <ComboBox ItemsSource="{Binding Mixes}" SelectedItem="{Binding Mix}" DisplayMemberBinding="{Binding Name}" MinWidth="220" AutomationProperties.Name="{s:T details.mix}"/>
                 </StackPanel>
 
-                <WrapPanel ItemSpacing="16" LineSpacing="12">
+                <WrapPanel ItemSpacing="16" LineSpacing="12" IsVisible="{Binding IsCurve}">
                   <StackPanel Spacing="8" Width="176">
                     <TextBlock Classes="muted" Text="{s:T details.hysteresis}"/>
                     <NumericUpDown Value="{Binding Hysteresis}" Minimum="0" Maximum="15" FormatString="0" AutomationProperties.Name="{s:T details.hysteresis}"/>

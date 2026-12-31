@@ -19,8 +19,10 @@ public enum SupportReason
 {
     DesktopController, VendorMethod, ExactProfile,
     ModelNotInCatalog, ModelUnknown, ProfileWithoutRestore, ProfileNeedsReview, AmbiguousProfile, NoDesktopController,
-    /// <summary>Esta versión del programa todavía no controla hardware real.</summary>
-    ReadOnlyVersion,
+    /// <summary>Hay perfil, pero lo que se lee del chip no encaja con él.</summary>
+    ProfileNotConfirmed,
+    /// <summary>Hay perfil, pero sin PawnIO no se puede usar.</summary>
+    DriverMissing,
 }
 
 /// <param name="SimilarModels">Solo informativo: un perfil parecido nunca se activa.</param>
