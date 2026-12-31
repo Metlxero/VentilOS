@@ -13,7 +13,7 @@ Cada laptop tiene un chip que mueve el ventilador, y cada fabricante guarda la v
 No hace falta saber programar:
 
 1. Instala VentilOS y [PawnIO](https://pawnio.eu).
-2. En **Ajustes**, pulsa **Compartir en GitHub**. Revisa el informe y borra lo que no quieras publicar. No lleva números de serie.
+2. En **Ajustes**, pulsa **Compartir en GitHub**. Revisa el informe y borra lo que no quieras publicar. No lleva números de serie. Si tu laptop todavía no se puede controlar, incluye además el mapa que guarda su firmware, las funciones de ventilador que publica el fabricante y el controlador del disco si no aparece: espera un minuto después de abrir VentilOS para que esté completo.
 3. Pégalo en un [reporte de compatibilidad](https://github.com/Metlxero/VentilOS/issues/new?template=compatibilidad.yml).
 
 La línea que empieza por `Firmware:` dice en qué registros guarda tu laptop los datos del ventilador, si usa nombres conocidos. No pruebes valores por tu cuenta.

@@ -46,10 +46,36 @@ public class AcpiTableTests
         Assert.NotNull(AcpiTable.Read(Table(Chip(), Chip()))!.Registers(Names));
     }
 
+    private static byte[] Region(string name, byte space, params byte[] address) =>
+        [0x5B, 0x80, .. Encoding.ASCII.GetBytes(name), space, .. address, 0x0A, 0xFF];
+
+    [Fact]
+    public void Describes_where_an_unknown_laptop_keeps_its_fan()
+    {
+        var table = AcpiTable.Read(Table(
+            Region("ECRM", 0, 0x0C, 0x00, 0x04, 0x0B, 0xFE),
+            Field((null, 6 * 8), ("FANS", 8), ("BUSG", 1), ("BLEG", 3), (null, 4), ("FCMO", 8)),
+            // Lo que escribe el firmware: FCMO = 0, FCMO = 4 y, en otro campo, 9.
+            [0x70, 0x00, .. "FCMO"u8], [0x70, 0x0A, 0x04, .. "FCMO"u8], [0x70, 0x0A, 0x09, .. "OTRO"u8]))!;
+        Assert.Equal(["Mapa ECRM, memoria 0xFE0B0400: FANS 06, BUSG 07.0/1, BLEG 07.1/3, FCMO 08", "El firmware escribe en FCMO: 0, 4"], table.FanMap());
+    }
+
+    [Fact]
+    public void The_map_skips_what_is_not_about_the_fan()
+    {
+        // Memoria sin nada de ventiladores, y campos de una zona que no se declara.
+        Assert.Empty(AcpiTable.Read(Table(Region("ECRM", 0, 0x00), Field(("OTRO", 8))))!.FanMap());
+        Assert.Empty(AcpiTable.Read(Table(Field(("FANS", 8))))!.FanMap());
+        // El chip se muestra siempre: su dato puede tener cualquier nombre.
+        Assert.Equal(["Mapa ECRM, chip 0x0: OTRO 00"], AcpiTable.Read(Table(Region("ECRM", 3, 0x00), Field(("OTRO", 8))))!.FanMap());
+        Assert.Equal(["Mapa ECRM, sitio dudoso: FANS 00"],
+            AcpiTable.Read(Table(Region("ECRM", 0, 0x00), Region("ECRM", 0, 0x01), Field(("FANS", 8))))!.FanMap());
+    }
+
     [Fact]
     public void Broken_tables_never_crash()
     {
-        var good = Table(Chip());
+        var good = Table(Region("ECRM", 3, 0x00), Chip(), [0x70, 0x01, .. "FTGC"u8]);
         Assert.Null(AcpiTable.Read(null));
         Assert.Null(AcpiTable.Read(good[..^1]));
         var random = new Random(3);
@@ -58,6 +84,7 @@ public class AcpiTableTests
             var bad = good.ToArray();
             for (var n = 0; n < 4; n++) bad[random.Next(36, bad.Length)] = (byte)random.Next(256);
             AcpiTable.Read(bad)!.Registers(Names);
+            AcpiTable.Read(bad)!.FanMap();
         }
     }
 
@@ -67,5 +94,16 @@ public class AcpiTableTests
     {
         if (!OperatingSystem.IsWindows()) return;
         Assert.NotNull(Firmware.ReadDsdt());
+    }
+
+    /// <summary>En la máquina de GitHub hace las consultas de verdad.</summary>
+    [Fact]
+    public void Windows_answers_the_survey()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var lines = Survey.Run(Firmware.ReadDsdt(), "LENOVO", disks: true);
+        Assert.Contains(lines, l => l.StartsWith("WMI: ", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.StartsWith("Disco según Windows: ", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, l => l.StartsWith("Sin respuesta", StringComparison.Ordinal));
     }
 }

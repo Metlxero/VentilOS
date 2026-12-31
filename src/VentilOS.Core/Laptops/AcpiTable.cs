@@ -10,7 +10,7 @@ namespace VentilOS.Core.Laptops;
 public sealed class AcpiTable
 {
     private const int HeaderSize = 36;
-    private const byte ExtendedPrefix = 0x5B, FieldCode = 0x81;
+    private const byte ExtendedPrefix = 0x5B, FieldCode = 0x81, RegionCode = 0x80, StoreCode = 0x70;
     private const byte Reserved = 0, Access = 1, Connection = 2, ExtendedAccess = 3;
 
     private readonly byte[] _data;
@@ -32,9 +32,12 @@ public sealed class AcpiTable
     public IReadOnlyDictionary<string, byte>? Registers(IReadOnlyCollection<string> names)
     {
         Dictionary<string, byte>? found = null;
-        for (var i = HeaderSize; i < _data.Length - 1; i++)
+        foreach (var block in Blocks())
         {
-            if (_data[i] != ExtendedPrefix || _data[i + 1] != FieldCode || ReadField(i + 2) is not { } fields || !names.All(fields.ContainsKey)) continue;
+            var fields = new Dictionary<string, byte>();
+            foreach (var f in block.Fields)
+                if (f.Bits == 8 && f.Bit % 8 == 0 && f.Bit / 8 <= byte.MaxValue) fields[f.Name] = (byte)(f.Bit / 8);
+            if (!names.All(fields.ContainsKey)) continue;
             var these = names.ToDictionary(n => n, n => fields[n]);
             if (found is not null && names.Any(n => found[n] != these[n])) return null;
             found = these;
@@ -43,15 +46,116 @@ public sealed class AcpiTable
         return found;
     }
 
-    private Dictionary<string, byte>? ReadField(int start)
+    /// <summary>
+    /// Las zonas donde el fabricante guarda datos del ventilador, con todos sus campos, y los valores fijos que
+    /// su firmware escribe en ellos. Es texto para revisar un modelo desconocido: el programa no lo usa para controlar.
+    /// </summary>
+    public IReadOnlyList<string> FanMap()
+    {
+        var regions = Regions();
+        var lines = new List<string>();
+        var fans = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var group in Blocks().Where(b => regions.ContainsKey(b.Region)).GroupBy(b => b.Region))
+        {
+            var fields = group.SelectMany(b => b.Fields).Distinct().OrderBy(f => f.Bit).ToArray();
+            var named = fields.Select(f => f.Name).Where(AboutFans).ToArray();
+            if (fields.Length == 0 || (named.Length == 0 && !regions[group.Key].StartsWith(Chip, StringComparison.Ordinal))) continue;
+            fans.UnionWith(named);
+            if (lines.Count == MaximumRegions) continue;
+            lines.Add($"Mapa {group.Key}, {regions[group.Key]}: {string.Join(", ", fields.Take(MaximumFields).Select(f => f.ToString()))}"
+                + (fields.Length > MaximumFields ? $" y {fields.Length - MaximumFields} más" : ""));
+        }
+
+        foreach (var name in fans)
+            if (StoredValues(name) is { Count: > 0 } values) lines.Add($"El firmware escribe en {name}: {string.Join(", ", values)}");
+        return lines;
+    }
+
+    private const int MaximumRegions = 8, MaximumFields = 500;
+    private const string Chip = "chip";
+
+    private sealed record Field(string Name, long Bit, int Bits)
+    {
+        /// <summary>Registro en hexadecimal. Si no es un byte completo, también el bit y cuántos ocupa.</summary>
+        public override string ToString() => Bit % 8 == 0 && Bits == 8 ? $"{Name} {Bit / 8:X2}" : $"{Name} {Bit / 8:X2}.{Bit % 8}/{Bits}";
+    }
+
+    private static bool AboutFans(string name) =>
+        name.Contains("FAN") || name.Contains("RPM") || name.Contains("PWM") || name.Contains("TAC") || name.Contains("DUST")
+        || name is "FA1S" or "FA2S" or "FASF" or "FCMO" or "SPMO" or "FRDC" or "FTGC" or "CRZN" or "FSPD" or "FLVL";
+
+    private IEnumerable<(string Region, List<Field> Fields)> Blocks()
+    {
+        for (var i = HeaderSize; i < _data.Length - 1; i++)
+            if (_data[i] == ExtendedPrefix && _data[i + 1] == FieldCode && ReadField(i + 2) is { } block) yield return block;
+    }
+
+    /// <summary>Tipo y dirección de cada zona. Si la dirección se calcula al encender, solo el tipo.</summary>
+    private Dictionary<string, string> Regions()
+    {
+        var found = new Dictionary<string, string>();
+        for (var i = HeaderSize; i < _data.Length - 1; i++)
+        {
+            if (_data[i] != ExtendedPrefix || _data[i + 1] != RegionCode) continue;
+            var at = i + 2;
+            if (Name(ref at) is not { } name || at >= _data.Length) continue;
+            var space = _data[at++] switch { 0 => "memoria", 1 => "puerto", 3 => Chip, _ => null };
+            if (space is null) continue;
+            var place = Constant(ref at) is { } address ? $"{space} 0x{address:X}" : space;
+            // Dos zonas con el mismo nombre en sitios distintos: no se puede saber cuál es.
+            found[name] = found.TryGetValue(name, out var other) && other != place ? "sitio dudoso" : place;
+        }
+
+        return found;
+    }
+
+    private SortedSet<ulong> StoredValues(string field)
+    {
+        var name = Encoding.ASCII.GetBytes(field);
+        var values = new SortedSet<ulong>();
+        for (var i = HeaderSize; i < _data.Length - 1; i++)
+        {
+            if (_data[i] != StoreCode) continue;
+            var at = i + 1;
+            if (Constant(ref at) is not { } value) continue;
+            while (at < _data.Length && _data[at] == (byte)'^') at++;
+            if (at + name.Length <= _data.Length && _data.AsSpan(at, name.Length).SequenceEqual(name)) values.Add(value);
+        }
+
+        return values;
+    }
+
+    private string? Name(ref int at)
+    {
+        while (at < _data.Length && _data[at] is (byte)'\\' or (byte)'^') at++;
+        if (at + 4 > _data.Length) return null;
+        var name = Encoding.ASCII.GetString(_data, at, 4);
+        at += 4;
+        return name.All(c => c is '_' or (>= 'A' and <= 'Z') or (>= '0' and <= '9')) ? name : null;
+    }
+
+    /// <summary>Número fijo de AML: cero, uno, o de uno a ocho bytes.</summary>
+    private ulong? Constant(ref int at)
+    {
+        if (at >= _data.Length) return null;
+        var code = _data[at++];
+        if (code is 0 or 1) return code;
+        var size = code switch { 0x0A => 1, 0x0B => 2, 0x0C => 4, 0x0E => 8, _ => 0 };
+        if (size == 0 || at + size > _data.Length) return null;
+        ulong value = 0;
+        for (var i = 0; i < size; i++) value |= (ulong)_data[at++] << (8 * i);
+        return value;
+    }
+
+    private (string Region, List<Field> Fields)? ReadField(int start)
     {
         var at = start;
         if (Length(ref at) is not { } size || start + size > _data.Length) return null;
         var end = start + size;
-        while (at < end && _data[at] is (byte)'\\' or (byte)'^') at++;
-        // Nombre de la región y un byte de opciones.
-        at += 5;
-        var fields = new Dictionary<string, byte>();
+        if (Name(ref at) is not { } region) return null;
+        // Un byte de opciones.
+        at++;
+        var fields = new List<Field>();
         long bit = 0;
         while (at < end)
         {
@@ -66,18 +170,14 @@ public sealed class AcpiTable
                 case ExtendedAccess: at += 4; break;
                 case Connection: return null;
                 default:
-                    if (at + 4 >= end) return null;
-                    var name = Encoding.ASCII.GetString(_data, at, 4);
-                    if (!name.All(c => c is '_' or (>= 'A' and <= 'Z') or (>= '0' and <= '9'))) return null;
-                    at += 4;
-                    if (Length(ref at) is not { } bits) return null;
-                    if (bits == 8 && bit % 8 == 0 && bit / 8 <= byte.MaxValue) fields[name] = (byte)(bit / 8);
+                    if (at + 4 >= end || Name(ref at) is not { } name || Length(ref at) is not { } bits) return null;
+                    fields.Add(new Field(name, bit, bits));
                     bit += bits;
                     break;
             }
         }
 
-        return at == end ? fields : null;
+        return at == end ? (region, fields) : null;
     }
 
     /// <summary>Tamaño en el formato PkgLength de ACPI: de uno a cuatro bytes.</summary>

@@ -167,7 +167,8 @@ public class RealMachineTests
         stage.Shot("21-pregunta");
         ((HomeViewModel)stage.Shell.Content!).Test!.YesCommand.Execute(null);
         Until(stage, () => stage.Shell.Content is HomeViewModel { ShowTest: false, ShowKeys: true }, Second);
-        Assert.False(hardware.IsAutomatic("cpu.fan"));
+        // La pantalla cambia al aceptar; el ventilador, en la lectura siguiente.
+        Until(stage, () => !hardware.IsAutomatic("cpu.fan"), Second);
 
         ((HomeViewModel)stage.Shell.Content!).Keys.Single(k => k.Id == BuiltInProfiles.MaximumId).PressCommand.Execute(null);
         Until(stage, () => saved!.Profile.Id == BuiltInProfiles.MaximumId && hardware.PercentOf("cpu.fan") == 100, Second);

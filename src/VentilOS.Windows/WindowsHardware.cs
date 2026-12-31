@@ -53,6 +53,8 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
     private Computer? _computer;
     private string? _driver;
     private DateTimeOffset _driverChecked;
+    private Task<IReadOnlyList<string>>? _survey;
+    private bool _surveyShown;
     private Task<IReadOnlyList<HpRow>?>? _hpTask;
     private IReadOnlyList<HpRow>? _hpRows;
     private DateTimeOffset _hpStarted;
@@ -218,7 +220,10 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         var structure = identified || Report is null || !sensors.SequenceEqual(Sensors) || !fans.SequenceEqual(Fans) || Report.DriverInstalled != _driver is not null || Report.Support != support;
         (Sensors, Fans, _snapshot) = (sensors, fans, new HardwareSnapshot(now, readings, speeds));
         if (structure) _guard.Recover();
-        if (structure || Report!.NeedsRestart != _guard.NeedsRestart || !Report.Conflicts.SequenceEqual(_conflicts))
+        StartSurvey(hardware);
+        var surveyed = !_surveyShown && _survey is { IsCompleted: true };
+        _surveyShown |= surveyed;
+        if (structure || surveyed || Report!.NeedsRestart != _guard.NeedsRestart || !Report.Conflicts.SequenceEqual(_conflicts))
             Report = new HardwareReport(_version, Machine, _driver is not null, support, _laptop?.Profile.Describe(_catalog.Source), sensors, fans, _guard.NeedsRestart, _conflicts,
                 Notes(hardware, live.Select(l => l.Raw), sensors), _catalog.Version);
         return structure;
@@ -401,6 +406,26 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         _hpTask = Task.Run(HpSensors.Read);
     }
 
+    /// <summary>
+    /// Una sola vez, y solo si falta algo por saber. Aparte, porque Windows puede tardar segundos en contestar.
+    /// </summary>
+    private void StartSurvey(IHardware[] hardware)
+    {
+        // Mientras el chip esté ocupado no se sabe si hay perfil.
+        if (_survey is not null || !_identified) return;
+        var laptop = Machine.FormFactor == FormFactor.Laptop && _laptop is null;
+        var disks = hardware.All(h => h.HardwareType != HardwareType.Storage);
+        var vendor = laptop ? Vendors.Normalize(Machine.Manufacturer) : null;
+        _survey = laptop || disks ? Task.Run(() => Survey.Run(laptop ? _firmware : null, vendor, disks)) : Task.FromResult<IReadOnlyList<string>>([]);
+    }
+
+    private IReadOnlyList<string> SurveyNotes() => _survey switch
+    {
+        { IsCompletedSuccessfully: true } done => done.Result,
+        { IsFaulted: true } failed => [$"Error al revisar el equipo: {failed.Exception!.InnerException?.GetType().Name}"],
+        _ => ["Todavía se está revisando el equipo. Guarda el informe otra vez en un minuto."],
+    };
+
     private IReadOnlyList<string> Notes(IHardware[] hardware, IEnumerable<RawSensor> raw, List<SensorDescriptor> used)
     {
         var shown = used.Select(s => s.Id).ToHashSet();
@@ -416,13 +441,14 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
                 .Select(r => $"No mostrado: {r.Device}, {r.Kind}, {r.Name}"),
             .. _isHp ? _hpRows is null ? ["HP WMI: sin datos"] : _hpRows.Select(r =>
                 $"HP WMI: {r.Name}, tipo {r.SensorType}, estado {r.Status}, unidad {r.Units}, factor {r.Modifier}, valor {r.Reading}") : [],
+            .. SurveyNotes(),
         ];
     }
 
     /// <summary>Con esto se puede confirmar si otra laptop usa los mismos registros que una conocida.</summary>
     private string FirmwareNote() => _firmware is null ? "Firmware: Windows no entregó la tabla DSDT"
-        : $"Firmware: DSDT {_firmware.Id}, " + (_firmware.Registers(FanFields) is { } found
-            ? string.Join(", ", found.Select(f => $"{f.Key} {f.Value}")) : "sin campos de ventilador conocidos");
+        : $"Firmware: DSDT {_firmware.Id}" + (_firmware.Registers(FanFields) is { } found
+            ? ", " + string.Join(", ", found.Select(f => $"{f.Key} {f.Value}")) : "");
 
     private static RawSensor Describe(IHardware hardware, ISensor sensor) => new(Device(hardware.HardwareType), hardware.Identifier.ToString(),
         hardware.Name, Reading(sensor.SensorType), sensor.Index, sensor.Name, sensor.Identifier.ToString());
