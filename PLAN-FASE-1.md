@@ -235,7 +235,7 @@ Diferencias con el plan:
 
 ## Sin verificar todavía
 
-- El control de la HP ProBook 4430s con trabajo pesado y después de suspender. En uso ligero ya funcionó.
+- Silencio con trabajo pesado y el control después de suspender en la HP ProBook 4430s. Lo demás ya funcionó.
 - Control en cualquier otro equipo real, PC o laptop.
 - Métodos WMI de cada fabricante y qué modelos cubren.
 - Consumo de CPU y RAM del programa: se medirá en tu HP.

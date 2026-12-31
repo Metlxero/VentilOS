@@ -2,7 +2,7 @@
 
 VentilOS controla el ventilador solo si conoce el modelo exacto. Esta página cuenta cómo se agrega uno que falta, con un caso real: la HP ProBook 4430s.
 
-> La 4430s ya se probó en una laptop real. Cada modelo nuevo empieza como "firmware comparado" y solo pasa a "probado" cuando alguien confirma los tres pasos: sube, baja y vuelve a automático.
+> La 4430s ya se probó en una laptop real. Cada modelo nuevo empieza como "firmware comparado" y solo pasa a "probado" cuando alguien confirma que sube, baja, vuelve a automático y ahí reacciona al calor.
 
 ## Por qué no basta con que se parezca
 
@@ -50,15 +50,18 @@ Al arrancar, VentilOS lee la tabla de esa laptop y la compara con lo anterior. S
 
 ### Qué pasó al probarla
 
-Una sola laptop, con BIOS 68SRR F.09 y VentilOS 0.1.1, usada en tareas ligeras:
+Una sola laptop, con BIOS 68SRR F.09 y VentilOS 0.1.1:
 
 | Modo | RPM | Procesador |
 |---|---|---|
 | Máximo | Subió con claridad | |
 | Silencio | Unas 3 200 | De 46 a 48 °C, estable |
 | Automático, al terminar | 3 111 | Sin cambios |
+| Automático, en la prueba de calor | Hasta 4 165 | De 44 a 79 °C |
 
-Con la laptop fresca, Silencio y Automático suenan casi igual. La diferencia debería notarse cuando se calienta. Falta probarla con trabajo pesado y con el equipo suspendido.
+La última fila importa: después de soltar el control, el ventilador volvió a acelerar solo con el calor.
+
+Con la laptop fresca, Silencio y Automático suenan casi igual. La diferencia debería notarse cuando se calienta. Falta probar Silencio con trabajo pesado y qué pasa al suspender el equipo.
 
 ## Riesgos
 
