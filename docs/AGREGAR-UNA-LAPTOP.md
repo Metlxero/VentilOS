@@ -2,7 +2,7 @@
 
 VentilOS controla el ventilador solo si conoce el modelo exacto. Esta página cuenta cómo se agrega uno que falta, con un caso real: la HP ProBook 4430s.
 
-> **Nadie ha confirmado todavía el control en una 4430s.** Lo que sigue explica por qué debería funcionar, no que funcione.
+> La 4430s ya se probó en una laptop real. Cada modelo nuevo empieza como "firmware comparado" y solo pasa a "probado" cuando alguien confirma los tres pasos: sube, baja y vuelve a automático.
 
 ## Por qué no basta con que se parezca
 
@@ -47,6 +47,18 @@ El modelo conocido es la ProBook 4530s. Se compararon copias públicas de sus ta
 Las RPM salen de la misma cuenta que hace el BIOS: 245 760 dividido entre el valor del registro 46. Así, 88 son unas 2 800 RPM y 48 son 5 120. El propio BIOS usa 0 y 255 para volver a automático.
 
 Al arrancar, VentilOS lee la tabla de esa laptop y la compara con lo anterior. Si no coincide, no ofrece el control.
+
+### Qué pasó al probarla
+
+Una sola laptop, con BIOS 68SRR F.09 y VentilOS 0.1.1, usada en tareas ligeras:
+
+| Modo | RPM | Procesador |
+|---|---|---|
+| Máximo | Subió con claridad | |
+| Silencio | Unas 3 200 | De 46 a 48 °C, estable |
+| Automático, al terminar | 3 111 | Sin cambios |
+
+Con la laptop fresca, Silencio y Automático suenan casi igual. La diferencia debería notarse cuando se calienta. Falta probarla con trabajo pesado y con el equipo suspendido.
 
 ## Riesgos
 

@@ -59,6 +59,9 @@ public sealed record LaptopProfile(
     /// </summary>
     public IReadOnlyDictionary<string, byte>? Firmware { get; init; }
 
+    /// <summary>Con qué versión se comprobó el control en un equipo real. Null si nadie lo ha confirmado.</summary>
+    public string? Tested { get; init; }
+
     /// <summary>
     /// Se sabe deshacer todo: cada registro tiene valor de vuelta. Un ventilador sin el suyo solo vale si el
     /// perfil cambia un modo manual que sí se devuelve.
@@ -80,7 +83,7 @@ public sealed record LaptopProfile(
     public IReadOnlySet<byte> Writable => Writes.Select(w => w.Register)
         .Concat(Fans.SelectMany(f => f.WritesWord ? [f.WriteRegister, (byte)(f.WriteRegister + 1)] : new[] { f.WriteRegister })).ToHashSet();
 
-    public CatalogEntry ToEntry(string source) => new(Model, Author, source, ProfileTrust.Community, CanRestore, NeedsReview) { Names = Names };
+    public CatalogEntry ToEntry(string source) => new(Model, Author, source, Tested is null ? ProfileTrust.Community : ProfileTrust.Verified, CanRestore, NeedsReview) { Names = Names };
 
     /// <summary>Lo que se escribiría, para mostrarlo antes de pedir permiso.</summary>
     public ControlMethod Describe(string source)

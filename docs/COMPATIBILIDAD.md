@@ -2,7 +2,7 @@
 
 Esta página se genera con `tools/VentilOS.Catalogo`. No la edites a mano.
 
-- **Probado:** alguien del proyecto lo comprobó con VentilOS en ese equipo.
+- **Probado:** alguien subió, bajó y devolvió el control del ventilador con VentilOS en ese equipo.
 - **Reportado por la comunidad:** los datos vienen de NBFC-Linux, a9fe0de (GPL-3.0). Otras personas los usan
   con ese programa, pero nadie los ha comprobado todavía con VentilOS.
 - **Firmware comparado:** no está en ese catálogo, pero su BIOS usa los mismos registros que un modelo que sí
@@ -11,9 +11,8 @@ Esta página se genera con `tools/VentilOS.Catalogo`. No la edites a mano.
 
 | Equipo | Estado | Control |
 | --- | --- | --- |
-| Ninguno todavía | Probado | |
+| HP ProBook 4430s | Probado con VentilOS 0.1.1, BIOS 68SRR F.09 | Sí, con PawnIO |
 | 244 modelos de laptop, en la lista de abajo | Reportado por la comunidad | Sí, con PawnIO |
-| HP ProBook 4430s | Firmware comparado | Sí, con PawnIO |
 | PC de escritorio con un chip que reconozca LibreHardwareMonitor | Sin probar | Sí, con PawnIO |
 | Tarjetas gráficas NVIDIA y AMD con control de ventilador | Sin probar | Sí |
 | Cualquier otra computadora con Windows 10 u 11 de 64 bits | Sin probar | No, solo lectura |

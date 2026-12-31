@@ -8,14 +8,17 @@ public static class CompatibilityPage
     public static string Create(LaptopCatalog catalog)
     {
         var works = catalog.Profiles.Where(p => p is { CanRestore: true, NeedsReview: false }).ToArray();
-        var compared = works.Where(p => p.Firmware is not null).ToArray();
-        var usable = works.Except(compared).ToArray();
+        var tested = works.Where(p => p.Tested is not null).ToArray();
+        var compared = works.Except(tested).Where(p => p.Firmware is not null).ToArray();
+        var usable = works.Except(tested).Except(compared).ToArray();
+        var rows = tested.Select(p => $"| {p.Model} | Probado con {p.Tested} | Sí, con PawnIO |")
+            .Concat(compared.Select(p => $"| {p.Model} | Firmware comparado | Sí, con PawnIO |"));
         var text = new StringBuilder($"""
             # Compatibilidad
 
             Esta página se genera con `tools/VentilOS.Catalogo`. No la edites a mano.
 
-            - **Probado:** alguien del proyecto lo comprobó con {Core.AppInfo.Name} en ese equipo.
+            - **Probado:** alguien subió, bajó y devolvió el control del ventilador con {Core.AppInfo.Name} en ese equipo.
             - **Reportado por la comunidad:** los datos vienen de {catalog.Source} ({catalog.License}). Otras personas los usan
               con ese programa, pero nadie los ha comprobado todavía con {Core.AppInfo.Name}.
             - **Firmware comparado:** no está en ese catálogo, pero su BIOS usa los mismos registros que un modelo que sí
@@ -24,9 +27,8 @@ public static class CompatibilityPage
 
             | Equipo | Estado | Control |
             | --- | --- | --- |
-            | Ninguno todavía | Probado | |
+            {string.Join("\n", rows)}
             | {usable.Length} modelos de laptop, en la lista de abajo | Reportado por la comunidad | Sí, con PawnIO |
-            | {string.Join(", ", compared.Select(p => p.Model))} | Firmware comparado | Sí, con PawnIO |
             | PC de escritorio con un chip que reconozca LibreHardwareMonitor | Sin probar | Sí, con PawnIO |
             | Tarjetas gráficas NVIDIA y AMD con control de ventilador | Sin probar | Sí |
             | Cualquier otra computadora con Windows 10 u 11 de 64 bits | Sin probar | No, solo lectura |

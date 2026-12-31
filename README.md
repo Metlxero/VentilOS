@@ -2,7 +2,7 @@
 
 Muestra las temperaturas y las RPM de tu computadora con Windows 10 u 11, y te deja elegir cuánto ruido hace el ventilador. Es gratuito y de código abierto.
 
-> **Beta, sin probar en hardware real.** Se ha comprobado con equipos simulados y en una máquina virtual de Windows. Nadie ha confirmado todavía el control de un ventilador de verdad. Úsalo bajo tu responsabilidad.
+> **Beta.** El control se ha probado en una sola laptop real, una HP ProBook 4430s. En los demás equipos solo se ha comprobado con simulaciones. Úsalo bajo tu responsabilidad y [cuenta cómo te fue](https://github.com/Metlxero/VentilOS/issues/new?template=compatibilidad.yml).
 
 ## Qué hace
 
@@ -33,7 +33,7 @@ Para leer el procesador y controlar ventiladores hace falta [PawnIO](https://paw
 
 ## Instalar
 
-Todavía no hay versiones publicadas. El instalador no tiene firma digital de pago, así que Windows puede decir que no reconoce al autor. No desactives el antivirus ni agregues exclusiones: si lo bloquea, no lo instales y avisa.
+Descarga el archivo que termina en `-instalador.exe` desde [la última versión](https://github.com/Metlxero/VentilOS/releases/latest) y ábrelo. El instalador no tiene firma digital de pago, así que Windows puede decir que no reconoce al autor. No desactives el antivirus ni agregues exclusiones: si lo bloquea, no lo instales y avisa.
 
 ## Privacidad
 

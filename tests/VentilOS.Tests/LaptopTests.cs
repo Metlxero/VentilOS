@@ -153,6 +153,9 @@ public class LaptopTests
         Assert.Equal(own.Fans[0].WriteRegister, own.Firmware["FTGC"]);
         Assert.Equal(own.Writes.Select(w => w.Register), [own.Firmware["CRZN"], own.Firmware["TEMP"]]);
         Assert.Equal(Catalog.Write(), OwnProfiles.AddTo(Catalog).Write());
+        // Solo cuenta como probado lo que alguien probó.
+        Assert.Equal(ProfileTrust.Verified, own.ToEntry("").Trust);
+        Assert.All(Catalog.Profiles.Where(p => p.Tested is null), p => Assert.Equal(ProfileTrust.Community, p.ToEntry("").Trust));
     }
 
     [Fact]
