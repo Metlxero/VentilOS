@@ -1,6 +1,6 @@
 # VentilOS: hallazgos y plan (fase 1)
 
-Investigación del 31 de diciembre de 2026. Plan aprobado el mismo día. La fase 2 está terminada; la siguiente es la fase 3.
+Investigación del 31 de diciembre de 2026. Plan aprobado el mismo día. Las fases 2 y 3 están terminadas; la siguiente es la fase 4.
 
 ## Resumen
 
@@ -127,6 +127,8 @@ Get-CimInstance Win32_BIOS | Select-Object SMBIOSBIOSVersion
 |---|---|---|---|
 | [.NET](https://dotnet.microsoft.com/platform/support/policy/dotnet-core) | 10.0 LTS (10.0.16) | MIT | Base. Soporte hasta el 14/11/2028 |
 | [Avalonia](https://github.com/AvaloniaUI/Avalonia) | 12.2.2 | MIT | Interfaz |
+| [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | 8.4.2 | MIT | Enlace entre pantallas y lógica |
+| [Figtree](https://github.com/erikdkennedy/figtree) | Incluida | OFL-1.1 | Fuente de la interfaz |
 | [LibreHardwareMonitorLib](https://www.nuget.org/packages/LibreHardwareMonitorLib/0.9.6) | 0.9.6 | MPL-2.0 | Sensores y control en PC |
 | RAMSPDToolkit-NDD | 1.4.2 | MPL-2.0 | RAM (dependencia de la anterior) |
 | DiskInfoToolkit | 1.1.2 | MPL-2.0 | Discos (dependencia de la anterior) |
@@ -188,7 +190,7 @@ Para los dos últimos casos quedan las protecciones propias del procesador y del
 |---|---|---|
 | 2 | Core, simulador y pruebas | Mac |
 | 3 | Interfaz completa con datos simulados | Mac |
-| 4 | Temperaturas y RPM reales, solo lectura | HP |
+| 4 | Temperaturas y RPM reales en solo lectura, inicio con Windows y consumo medido en la HP | HP |
 | 5 | Control en PC y protecciones | Simulador |
 | 6 | Catálogo y control en laptops | HP, con tu permiso antes de escribir |
 | 7 | Instalador y beta | HP |

@@ -102,7 +102,7 @@ public sealed class SimulatedHardware(SimulatedMachine machine, SimulatedClock c
             var step = Math.Min(1, seconds);
             foreach (var fan in _fans.Values.Where(f => f.Automatic)) fan.Percent = Math.Clamp((_cpu - 30) * 1.6, 25, 100);
 
-            var airflow = _fans.Values.Average(f => f.Blocked ? 0 : f.Percent) / 100;
+            var airflow = _fans.Values.Select(f => f.Blocked ? 0 : f.Percent).DefaultIfEmpty(30).Average() / 100;
             _cpu = Approach(_cpu, Ambient + 12 + Load * (0.95 - 0.6 * airflow), step / 12);
             _gpu = Approach(_gpu, Ambient + 10 + Load * (0.8 - 0.45 * airflow), step / 20);
             _disk = Approach(_disk, Ambient + 8 + Load * 0.08, step / 120);

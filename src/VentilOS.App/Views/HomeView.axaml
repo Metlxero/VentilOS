@@ -1,0 +1,104 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:VentilOS.App.ViewModels" xmlns:s="using:VentilOS.App.Services" xmlns:c="using:VentilOS.App.Controls"
+             x:Class="VentilOS.App.Views.HomeView" x:DataType="vm:HomeViewModel">
+  <ScrollViewer>
+    <StackPanel MaxWidth="920" Margin="32,8,32,32" Spacing="24">
+
+      <Border CornerRadius="14" Padding="20,16" IsVisible="{Binding AlertTitle, Converter={x:Static ObjectConverters.IsNotNull}}"
+              AutomationProperties.LiveSetting="Assertive" Classes="alert" Classes.serious="{Binding AlertIsSerious}">
+        <Border.Styles>
+          <Style Selector="Border.alert"><Setter Property="Background" Value="{DynamicResource WarmSurface}"/></Style>
+          <Style Selector="Border.alert.serious"><Setter Property="Background" Value="{DynamicResource HotSurface}"/></Style>
+        </Border.Styles>
+        <StackPanel Spacing="4">
+          <TextBlock Text="{Binding AlertTitle}" FontWeight="SemiBold"/>
+          <TextBlock Text="{Binding AlertBody}" TextWrapping="Wrap" LineHeight="22"/>
+        </StackPanel>
+      </Border>
+
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="40">
+        <c:FanDial Width="232" Height="232" Speed="{Binding Speed}" IsStill="{Binding IsStill}"/>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+          <TextBlock Classes="title" Text="{Binding Headline}"/>
+          <TextBlock Classes="soft" Text="{Binding Pace}" FontSize="17"/>
+          <StackPanel Margin="0,20,0,0" IsVisible="{Binding BigNumber, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Classes="number" Text="{Binding BigNumber}" FontSize="44" FontWeight="Medium" LineHeight="48"/>
+            <TextBlock Classes="muted" Text="{Binding BigUnit}"/>
+          </StackPanel>
+          <TextBlock Classes="muted" Text="{Binding FanName}" IsVisible="{Binding FanName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
+      </Grid>
+
+      <StackPanel IsVisible="{Binding ShowKeys}" Spacing="12">
+        <Border Background="{DynamicResource Raised}" CornerRadius="14" Padding="6">
+          <ItemsControl ItemsSource="{Binding Keys}" AutomationProperties.Name="{s:T home.speed}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:SpeedKey">
+                <RadioButton Classes="key" GroupName="speed" Content="{Binding Label}" IsChecked="{Binding IsPressed, Mode=OneWay}" Command="{Binding PressCommand}"
+                              AutomationProperties.HelpText="{Binding About}"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <TextBlock Classes="soft" Text="{Binding KeyAbout}" Margin="4,0"/>
+      </StackPanel>
+
+      <Border Classes="card" IsVisible="{Binding ShowPermission}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="section" Text="{s:T home.permission.title}"/>
+            <TextBlock Classes="soft" Text="{s:T home.permission.body}"/>
+          </StackPanel>
+          <Button Grid.Column="1" Classes="primary" Content="{s:T home.permission.button}" Command="{Binding AllowCommand}" VerticalAlignment="Center"/>
+        </Grid>
+      </Border>
+
+      <Border Classes="card" IsVisible="{Binding ShowReadOnly}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="{Binding ReadOnlyTitle}"/>
+          <TextBlock Classes="soft" Text="{Binding SupportText}"/>
+          <TextBlock Classes="soft" Text="{s:T home.tip}"/>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" Padding="24,20" IsVisible="{Binding HasTemperatures}">
+        <StackPanel Spacing="16">
+          <TextBlock Classes="section" Text="{s:T home.temperatures}"/>
+          <ItemsControl ItemsSource="{Binding Temperatures}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" ColumnSpacing="16"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:TemperatureItem">
+                <StackPanel>
+                  <TextBlock Classes="soft" Text="{Binding Name}"/>
+                  <TextBlock Classes="number" Text="{Binding Value}" FontSize="26" FontWeight="Medium" LineHeight="36"/>
+                  <TextBlock Classes="muted" Text="{Binding State}" Classes.warm="{Binding IsWarm}" Classes.hot="{Binding IsHot}">
+                    <TextBlock.Styles>
+                      <Style Selector="TextBlock.warm"><Setter Property="Foreground" Value="{DynamicResource Warm}"/><Setter Property="FontWeight" Value="Medium"/></Style>
+                      <Style Selector="TextBlock.hot"><Setter Property="Foreground" Value="{DynamicResource Hot}"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+                    </TextBlock.Styles>
+                  </TextBlock>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
+      <StackPanel IsVisible="{Binding HasOtherFans}" Margin="24,0" Spacing="8">
+        <TextBlock Classes="section" Text="{s:T home.otherfans}"/>
+        <ItemsControl ItemsSource="{Binding OtherFans}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:FanLine">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Height="32">
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
+                <TextBlock Grid.Column="1" Classes="number" Text="{Binding Value}" VerticalAlignment="Center" Foreground="{DynamicResource TextSoft}"/>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="muted" Text="{Binding MoreFans}" IsVisible="{Binding MoreFans, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

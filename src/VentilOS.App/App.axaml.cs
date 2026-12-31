@@ -1,0 +1,204 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using VentilOS.App.Services;
+using VentilOS.App.ViewModels;
+using VentilOS.App.Views;
+using VentilOS.Core;
+using VentilOS.Core.Configuration;
+using VentilOS.Core.Control;
+using VentilOS.Core.Hardware;
+
+namespace VentilOS.App;
+
+public sealed class App : Application
+{
+    /// <summary>Dónde se guardan los ajustes. Las pruebas usan otra ruta para no tocar los del usuario.</summary>
+    public static string ConfigPath { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppInfo.Name, "config.json");
+
+    private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
+
+    private ControlService _service = null!;
+    private MainWindow _window = null!;
+    // macOS no admite sustituir el menú de la bandeja: se conserva el mismo y se cambia su contenido.
+    private readonly NativeMenu _menu = new();
+    private TrayIcon? _tray;
+    private string? _trayText;
+    private Color _trayColor;
+    private bool _quitting;
+
+    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            Name = AppInfo.Name;
+            _service = new ControlService(ConfigPath);
+            Texts.Use(_service.Config.Language);
+            UseTheme(_service.Config.Theme);
+            if (PlatformSettings is { } platform)
+            {
+                UseAccent(platform.GetColorValues().AccentColor1);
+                platform.ColorValuesChanged += (_, colors) => UseAccent(colors.AccentColor1);
+            }
+
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            _window = new MainWindow();
+            ShowShell(Section.Home);
+            _window.Closing += (_, e) =>
+            {
+                if (_quitting) return;
+                if (_service.Config.KeepInTray && e.CloseReason == WindowCloseReason.WindowClosing)
+                {
+                    e.Cancel = true;
+                    _window.Hide();
+                    return;
+                }
+
+                Quit(desktop);
+            };
+            // Pase lo que pase al salir, los ventiladores vuelven a automático.
+            desktop.Exit += (_, _) => _service.Dispose();
+            if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
+                activatable.Activated += (_, e) =>
+                {
+                    if (e.Kind == ActivationKind.Reopen) OpenWindow();
+                };
+
+            CreateTray(desktop);
+            _service.Updated += UpdateTray;
+            _service.Restructured += () => CreateTray(desktop);
+            desktop.MainWindow = _window;
+
+            var timer = new DispatcherTimer { Interval = Second };
+            timer.Tick += (_, _) => _service.Advance(Second);
+            timer.Start();
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    private void ShowShell(Section page)
+    {
+        (_window.DataContext as ShellViewModel)?.Dispose();
+        _window.DataContext = null;
+        _window.Content = new ShellView();
+        _window.DataContext = new ShellViewModel(_service, ChangeLanguage, UseTheme, page);
+    }
+
+    private void ChangeLanguage(string language)
+    {
+        Texts.Use(language);
+        // Se espera a que termine el evento de la lista antes de rehacer la pantalla que la contiene.
+        Dispatcher.UIThread.Post(() =>
+        {
+            ShowShell(Section.Settings);
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) CreateTray(desktop);
+        });
+    }
+
+    private void UseTheme(ThemePreference theme) => RequestedThemeVariant = theme switch
+    {
+        ThemePreference.Light => ThemeVariant.Light,
+        ThemePreference.Dark => ThemeVariant.Dark,
+        _ => ThemeVariant.Default,
+    };
+
+    private void UseAccent(Color system)
+    {
+        Palette.Apply(this, system);
+        _trayColor = Palette.Light(system).Accent;
+        _trayText = null;
+        UpdateTray();
+    }
+
+    private void OpenWindow()
+    {
+        _window.Show();
+        if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
+        _window.Activate();
+    }
+
+    private void Quit(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        _quitting = true;
+        _tray?.Dispose();
+        desktop.Shutdown();
+    }
+
+    private void CreateTray(IClassicDesktopStyleApplicationLifetime desktop)
+    {
+        _menu.Items.Clear();
+        NativeMenuItem Add(string text, Action action)
+        {
+            var item = new NativeMenuItem(text);
+            item.Click += (_, _) => action();
+            _menu.Items.Add(item);
+            return item;
+        }
+
+        Add(Texts.Get("tray.open"), OpenWindow);
+        _menu.Items.Add(new NativeMenuItemSeparator());
+        if (_service is { CanControl: true, HasPermission: true })
+        {
+            string[] ids = [ControlService.AutomaticId, BuiltInProfiles.SilentId, BuiltInProfiles.BalancedId, BuiltInProfiles.GamingId, BuiltInProfiles.MaximumId];
+            foreach (var id in ids) Add(Texts.Get("key." + id), () => _service.Apply(id)).ToggleType = MenuItemToggleType.Radio;
+            foreach (var profile in _service.CustomProfiles)
+                Add(profile.Name, () => _service.Apply(profile.Id)).ToggleType = MenuItemToggleType.Radio;
+            _menu.Items.Add(new NativeMenuItemSeparator());
+        }
+
+        Add(Texts.Get("tray.quit"), () => Quit(desktop));
+
+        if (_tray is null)
+        {
+            _tray = new TrayIcon { Menu = _menu };
+            _tray.Clicked += (_, _) => OpenWindow();
+            TrayIcon.SetIcons(this, [_tray]);
+        }
+
+        UpdateTray();
+    }
+
+    private void UpdateTray()
+    {
+        if (_tray is null) return;
+        var processor = _service.State.Sensors.FirstOrDefault(s =>
+            s.Sensor is { Component: ComponentKind.Cpu, Kind: SensorKind.Temperature, IsPrimary: true })?.Value;
+        var text = processor is { } t ? Math.Round(t).ToString("0") : "–";
+        var active = _service.Config.ActiveProfileId;
+        var name = Texts.Has("key." + active) ? Texts.Get("key." + active)
+            : _service.CustomProfiles.FirstOrDefault(p => p.Id == active)?.Name ?? Texts.Get("details.custom");
+
+        _tray.ToolTipText = $"{AppInfo.Name}: {Wording.Temperature(processor)}, {name}";
+        foreach (var item in _menu.Items.OfType<NativeMenuItem>().Where(i => i.ToggleType == MenuItemToggleType.Radio))
+            item.IsChecked = item.Header == name;
+        if (text == _trayText) return;
+        _trayText = text;
+        _tray.Icon = DrawTrayIcon(text, _trayColor);
+    }
+
+    /// <summary>La temperatura escrita en el icono, legible sobre barras claras y oscuras.</summary>
+    private static WindowIcon DrawTrayIcon(string text, Color color)
+    {
+        var bitmap = new RenderTargetBitmap(new PixelSize(64, 64));
+        using (var context = bitmap.CreateDrawingContext())
+        {
+            context.DrawRectangle(new SolidColorBrush(color), null, new Rect(0, 0, 64, 64), 14, 14);
+            var formatted = new FormattedText(text, Texts.Culture, FlowDirection.LeftToRight,
+                new Typeface(new FontFamily("avares://VentilOS.App/Assets/Fonts#Figtree"), weight: FontWeight.SemiBold),
+                text.Length > 2 ? 30 : 42, Brushes.White);
+            context.DrawText(formatted, new Point((64 - formatted.Width) / 2, (64 - formatted.Height) / 2));
+        }
+
+        return new WindowIcon(bitmap);
+    }
+}

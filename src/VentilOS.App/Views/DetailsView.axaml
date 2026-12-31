@@ -1,0 +1,166 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:VentilOS.App.ViewModels" xmlns:s="using:VentilOS.App.Services" xmlns:c="using:VentilOS.App.Controls"
+             x:Class="VentilOS.App.Views.DetailsView" x:DataType="vm:DetailsViewModel" x:Name="Root">
+  <ScrollViewer>
+    <StackPanel MaxWidth="1040" Margin="32,8,32,32" Spacing="24">
+
+      <WrapPanel IsVisible="{Binding CanUseProfiles}" ItemSpacing="12" LineSpacing="8">
+        <TextBlock Classes="soft" Text="{s:T details.profile}" VerticalAlignment="Center"/>
+        <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" DisplayMemberBinding="{Binding Name}"
+                  MinWidth="200" MaxWidth="320" AutomationProperties.Name="{s:T details.profile}"/>
+        <Button Content="{s:T details.saveas}">
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedLeft">
+              <StackPanel Spacing="12" Width="260">
+                <TextBlock Text="{s:T details.profilename}"/>
+                <TextBox Text="{Binding NewProfileName}" MaxLength="40" AutomationProperties.Name="{s:T details.profilename}"/>
+                <Button Classes="primary" Content="{s:T details.save}" Command="{Binding SaveProfileCommand}"/>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
+        <Button Content="{s:T details.delete}" Command="{Binding DeleteProfileCommand}" IsVisible="{Binding CanDelete}"/>
+      </WrapPanel>
+
+      <TextBlock Classes="soft" Text="{s:T details.nofans}" IsVisible="{Binding HasNoFans}"/>
+
+      <Grid ColumnDefinitions="248,*" ColumnSpacing="16" IsVisible="{Binding HasFans}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="{s:T details.fans}"/>
+          <ListBox ItemsSource="{Binding Fans}" SelectedItem="{Binding SelectedFan}" Background="Transparent" Padding="0" AutomationProperties.Name="{s:T details.fans}">
+            <ListBox.Styles>
+              <Style Selector="ListBoxItem"><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="0,0,0,2"/></Style>
+              <Style Selector="ListBoxItem:selected /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Raised}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/></Style>
+              <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Raised}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/></Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="vm:FanEditor">
+                <StackPanel>
+                  <TextBlock Text="{Binding Name}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
+                  <TextBlock Classes="muted number" Text="{Binding Reading}"/>
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </StackPanel>
+
+        <Border Grid.Column="1" Classes="card" DataContext="{Binding SelectedFan}" VerticalAlignment="Top">
+          <StackPanel Spacing="20" x:DataType="vm:FanEditor">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="muted" Text="{s:T details.name}"/>
+              <TextBox Name="NameBox" Text="{Binding Name}" MaxLength="60" AutomationProperties.Name="{s:T details.name}">
+                <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding RenameCommand}"/></TextBox.KeyBindings>
+              </TextBox>
+            </StackPanel>
+            <TextBlock Classes="soft" Text="{Binding Notice}" IsVisible="{Binding Notice, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            <CheckBox Content="{s:T details.allow}" IsChecked="{Binding IsAllowed}" IsVisible="{Binding CanControl}"/>
+
+            <StackPanel Spacing="20" IsVisible="{Binding IsAllowed}">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="muted" Text="{s:T details.mode}"/>
+                <WrapPanel ItemSpacing="20">
+                  <RadioButton GroupName="mode" Content="{s:T mode.automatic}" IsChecked="{Binding IsAutomatic}"/>
+                  <RadioButton GroupName="mode" Content="{s:T mode.fixed}" IsChecked="{Binding IsFixed}"/>
+                  <RadioButton GroupName="mode" Content="{s:T mode.curve}" IsChecked="{Binding IsCurve}"/>
+                </WrapPanel>
+              </StackPanel>
+
+              <TextBlock Classes="soft" Text="{s:T mode.automatic.about}" IsVisible="{Binding IsAutomatic}"/>
+
+              <StackPanel IsVisible="{Binding IsFixed}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{s:T details.speed}"/>
+                  <TextBlock Grid.Column="1" Classes="number" Text="{Binding PercentText}" FontWeight="Medium"/>
+                </Grid>
+                <Slider Minimum="{Binding Floor}" Maximum="100" Value="{Binding Percent}" SmallChange="1" LargeChange="10" AutomationProperties.Name="{s:T details.speed}"/>
+                <TextBlock Classes="muted" Text="{Binding FloorText}"/>
+              </StackPanel>
+
+              <StackPanel IsVisible="{Binding IsCurve}" Spacing="20">
+                <StackPanel Spacing="8">
+                  <c:CurveEditor Height="260" Points="{Binding Points}" Temperature="{Binding Temperature}" Floor="{Binding Floor}"
+                                 AutomationProperties.Name="{s:T details.curve.name}"/>
+                  <TextBlock Classes="muted" Text="{s:T details.curve.help}"/>
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="muted" Text="{s:T details.source}"/>
+                  <ItemsControl ItemsSource="{Binding Sources}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:SourceChoice">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" MinHeight="36">
+                          <CheckBox IsChecked="{Binding IsChosen}">
+                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap"/>
+                          </CheckBox>
+                          <NumericUpDown Grid.Column="1" Value="{Binding Weight}" Minimum="0.1" Maximum="10" Increment="0.5" FormatString="0.0" Width="130"
+                                         IsVisible="{Binding ShowWeight}" AutomationProperties.Name="{s:T details.weight}"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+
+                <StackPanel Spacing="8" IsVisible="{Binding ShowMix}">
+                  <TextBlock Classes="muted" Text="{s:T details.mix}"/>
+                  <ComboBox ItemsSource="{Binding Mixes}" SelectedItem="{Binding Mix}" DisplayMemberBinding="{Binding Name}" MinWidth="220" AutomationProperties.Name="{s:T details.mix}"/>
+                </StackPanel>
+
+                <WrapPanel ItemSpacing="16" LineSpacing="12">
+                  <StackPanel Spacing="8" Width="176">
+                    <TextBlock Classes="muted" Text="{s:T details.hysteresis}"/>
+                    <NumericUpDown Value="{Binding Hysteresis}" Minimum="0" Maximum="15" FormatString="0" AutomationProperties.Name="{s:T details.hysteresis}"/>
+                  </StackPanel>
+                  <StackPanel Spacing="8" Width="176">
+                    <TextBlock Classes="muted" Text="{s:T details.rampup}"/>
+                    <NumericUpDown Value="{Binding RampUp}" Minimum="2" Maximum="100" FormatString="0" AutomationProperties.Name="{s:T details.rampup}"/>
+                  </StackPanel>
+                  <StackPanel Spacing="8" Width="176">
+                    <TextBlock Classes="muted" Text="{s:T details.rampdown}"/>
+                    <NumericUpDown Value="{Binding RampDown}" Minimum="1" Maximum="100" FormatString="0" AutomationProperties.Name="{s:T details.rampdown}"/>
+                  </StackPanel>
+                </WrapPanel>
+              </StackPanel>
+
+              <StackPanel Spacing="8">
+                <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource Hot}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <Button Classes="primary" Content="{s:T details.try}" Command="{Binding TryCommand}"/>
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <StackPanel Spacing="8">
+        <TextBlock Classes="section" Text="{s:T details.sensors}"/>
+        <TextBlock Classes="soft" Text="{s:T details.nosensors}" IsVisible="{Binding HasNoSensors}"/>
+        <Border Classes="card" Padding="20,8" IsVisible="{Binding !HasNoSensors}">
+          <StackPanel>
+            <Grid ColumnDefinitions="*,96,96,96" Height="40">
+              <TextBlock Classes="muted" Text="{s:T column.sensor}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="1" Classes="muted" Text="{s:T column.now}" VerticalAlignment="Center" TextAlignment="Right"/>
+              <TextBlock Grid.Column="2" Classes="muted" Text="{s:T column.min}" VerticalAlignment="Center" TextAlignment="Right"/>
+              <TextBlock Grid.Column="3" Classes="muted" Text="{s:T column.max}" VerticalAlignment="Center" TextAlignment="Right"/>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Sensors}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="vm:SensorRow">
+                  <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,0">
+                    <Grid ColumnDefinitions="*,96,96,96" MinHeight="40">
+                      <StackPanel VerticalAlignment="Center" Margin="0,8">
+                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap"/>
+                        <TextBlock Classes="muted" Text="{Binding Problem}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                      </StackPanel>
+                      <TextBlock Grid.Column="1" Classes="number" Text="{Binding Now}" FontWeight="Medium" VerticalAlignment="Center" TextAlignment="Right"/>
+                      <TextBlock Grid.Column="2" Classes="number" Text="{Binding Lowest}" Foreground="{DynamicResource TextSoft}" VerticalAlignment="Center" TextAlignment="Right"/>
+                      <TextBlock Grid.Column="3" Classes="number" Text="{Binding Highest}" Foreground="{DynamicResource TextSoft}" VerticalAlignment="Center" TextAlignment="Right"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

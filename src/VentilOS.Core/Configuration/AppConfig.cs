@@ -3,6 +3,8 @@ using VentilOS.Core.Machine;
 
 namespace VentilOS.Core.Configuration;
 
+public enum ThemePreference { System, Light, Dark }
+
 public sealed record AppConfig
 {
     public const int CurrentSchema = 1;
@@ -23,6 +25,20 @@ public sealed record AppConfig
 
     public IReadOnlyDictionary<string, string> FanNames { get; init; } = new Dictionary<string, string>();
 
+    /// <summary>El usuario ya respondió la bienvenida en este equipo.</summary>
+    public bool SetupCompleted { get; init; }
+
+    public ThemePreference Theme { get; init; } = ThemePreference.System;
+
+    /// <summary>"es" o "en". Null equivale a español.</summary>
+    public string? Language { get; init; }
+
+    /// <summary>Mantiene quieto el dibujo del ventilador.</summary>
+    public bool ReduceMotion { get; init; }
+
+    /// <summary>Al cerrar la ventana, el programa sigue en la bandeja.</summary>
+    public bool KeepInTray { get; init; } = true;
+
     /// <summary>Ventiladores que el usuario autorizó a controlar.</summary>
     public IReadOnlyList<string> ControlledFans { get; init; } = [];
 
@@ -32,5 +48,5 @@ public sealed record AppConfig
     /// </summary>
     public AppConfig ForMachine(MachineIdentity machine) => MachineFingerprint == machine.Fingerprint
         ? this
-        : this with { MachineFingerprint = machine.Fingerprint, ControlledFans = [], ModeOverride = null };
+        : this with { MachineFingerprint = machine.Fingerprint, ControlledFans = [], ModeOverride = null, SetupCompleted = false };
 }

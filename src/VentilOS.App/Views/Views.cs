@@ -1,0 +1,71 @@
+using System.Text;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml;
+using Avalonia.Platform.Storage;
+using VentilOS.App.Services;
+using VentilOS.App.ViewModels;
+using VentilOS.Core;
+using VentilOS.Core.Configuration;
+
+namespace VentilOS.App.Views;
+
+public sealed class MainWindow : Window
+{
+    public MainWindow()
+    {
+        Title = AppInfo.Name;
+        (Width, Height, MinWidth, MinHeight) = (960, 720, 720, 560);
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+    }
+}
+
+public sealed partial class ShellView : UserControl { public ShellView() => AvaloniaXamlLoader.Load(this); }
+
+public sealed partial class WelcomeView : UserControl { public WelcomeView() => AvaloniaXamlLoader.Load(this); }
+
+public sealed partial class HomeView : UserControl { public HomeView() => AvaloniaXamlLoader.Load(this); }
+
+public sealed partial class DetailsView : UserControl { public DetailsView() => AvaloniaXamlLoader.Load(this); }
+
+public sealed partial class SettingsView : UserControl
+{
+    private static readonly FilePickerFileType Json = new("JSON") { Patterns = ["*.json"] };
+
+    public SettingsView() => AvaloniaXamlLoader.Load(this);
+
+    private async void Export(object? sender, RoutedEventArgs e) => await WithFiles(async (storage, model) =>
+    {
+        using var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            SuggestedFileName = AppInfo.Name + ".json", DefaultExtension = "json", FileTypeChoices = [Json],
+        });
+        if (file is null) return;
+        await using var stream = await file.OpenWriteAsync();
+        stream.SetLength(0);
+        await stream.WriteAsync(Encoding.UTF8.GetBytes(ConfigStore.Export(model.Current)));
+        model.Message = Texts.Get("settings.exported");
+    });
+
+    private async void Import(object? sender, RoutedEventArgs e) => await WithFiles(async (storage, model) =>
+    {
+        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [Json] });
+        if (files.Count == 0) return;
+        using var file = files[0];
+        using var reader = new StreamReader(await file.OpenReadAsync());
+        model.Import(await reader.ReadToEndAsync());
+    });
+
+    private async Task WithFiles(Func<IStorageProvider, SettingsViewModel, Task> action)
+    {
+        if (DataContext is not SettingsViewModel model || TopLevel.GetTopLevel(this) is not { } top) return;
+        try
+        {
+            await action(top.StorageProvider, model);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            model.Message = Texts.Get("settings.filefailed");
+        }
+    }
+}
