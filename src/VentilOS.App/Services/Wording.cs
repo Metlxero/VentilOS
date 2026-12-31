@@ -36,6 +36,7 @@ public static class Wording
     public static string FanPace(double? percent, double? rpm) => Texts.Get((percent, rpm) switch
     {
         (_, 0) => "fan.stopped",
+        (null, > 0) => "fan.turning",
         (null, _) => "fan.nodata",
         ( <= 0, _) => "fan.stopped",
         ( < 45, _) => "fan.slow",
@@ -50,6 +51,7 @@ public static class Wording
         SupportReason.VendorMethod or SupportReason.ExactProfile => "support.laptop",
         SupportReason.ModelNotInCatalog => "support.notincatalog",
         SupportReason.ModelUnknown => "support.unknown",
+        SupportReason.ReadOnlyVersion => "support.version",
         SupportReason.NoDesktopController => "support.nocontroller",
         _ => "support.unsafe",
     });

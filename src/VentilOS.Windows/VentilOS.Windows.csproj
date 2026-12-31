@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <SupportedPlatform Include="windows" />
+    <!-- Versión exacta: la 0.9.7 añade otro driver y hay que revisarla antes de actualizar. -->
+    <PackageReference Include="LibreHardwareMonitorLib" Version="[0.9.6]" />
+    <PackageReference Include="System.Management" Version="10.0.16" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.16" />
+    <ProjectReference Include="..\VentilOS.Core\VentilOS.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -44,6 +44,24 @@
         <TextBlock Classes="soft" Text="{Binding KeyAbout}" Margin="4,0"/>
       </StackPanel>
 
+      <Border Classes="card" IsVisible="{Binding ShowActivate}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="{Binding ActivateTitle}"/>
+          <TextBlock Classes="soft" Text="{s:T home.activate.body}"/>
+          <Button Classes="primary" Content="{s:T home.activate.button}" Command="{Binding ActivateCommand}" Margin="0,8,0,0"/>
+          <TextBlock Text="{Binding ActivateProblem}" TextWrapping="Wrap" Foreground="{DynamicResource Hot}" AutomationProperties.LiveSetting="Polite"
+                     IsVisible="{Binding ActivateProblem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" IsVisible="{Binding ShowDriver}">
+        <StackPanel Spacing="8">
+          <TextBlock Classes="section" Text="{s:T home.driver.title}"/>
+          <TextBlock Classes="soft" Text="{s:T home.driver.body}"/>
+          <Button Content="{s:T home.driver.button}" Click="OpenDriverPage" Margin="0,8,0,0"/>
+        </StackPanel>
+      </Border>
+
       <Border Classes="card" IsVisible="{Binding ShowPermission}">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
           <StackPanel Spacing="4">

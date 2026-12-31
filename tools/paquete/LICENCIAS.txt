@@ -1,0 +1,12 @@
+VentilOS usa estos componentes sin modificarlos. Su código está en estas páginas.
+
+.NET 10, MIT: https://github.com/dotnet/dotnet
+Avalonia 12.2.2, MIT: https://github.com/AvaloniaUI/Avalonia
+CommunityToolkit.Mvvm 8.4.2, MIT: https://github.com/CommunityToolkit/dotnet
+LibreHardwareMonitorLib 0.9.6, MPL-2.0: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+RAMSPDToolkit-NDD 1.4.2, MPL-2.0: https://github.com/Blacktempel/RAMSPDToolkit
+DiskInfoToolkit 1.1.2, MPL-2.0: https://github.com/Blacktempel/DiskInfoToolkit
+HidSharp 2.6.4, Apache-2.0: https://software.seekye.com/hidsharp
+Figtree, OFL-1.1: https://github.com/erikdkennedy/figtree
+
+PawnIO no viene incluido. Se descarga de https://pawnio.eu

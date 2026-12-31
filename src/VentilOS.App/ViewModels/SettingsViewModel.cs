@@ -23,6 +23,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         ReduceMotion = config.ReduceMotion;
         KeepInTray = config.KeepInTray;
         Critical = (decimal)new SafetyOptions { CriticalTemperature = config.CriticalTemperature }.CriticalTemperature;
+        IsWindows = service.Setup is not null;
+        StartsWithWindows = service.Setup?.StartsWithWindows ?? false;
         // Se asignan al final para que cargar los valores no cuente como un cambio del usuario.
         _changeLanguage = changeLanguage;
         _changeTheme = changeTheme;
@@ -43,7 +45,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public IReadOnlyList<Choice<string>> Languages { get; } = [new("es", "Español"), new("en", "English")];
 
-    public string MachineName => Wording.MachineName(_service.Machine.Identity);
+    public string MachineName => Wording.MachineName(_service.Machine);
     public string SupportText => Wording.Support(_service.Support.Reason);
     public bool CanControl => _service.CanControl;
     public bool HasPermission => _service.HasPermission;
@@ -56,6 +58,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] public partial Choice<string> Language { get; set; }
     [ObservableProperty] public partial bool ReduceMotion { get; set; }
     [ObservableProperty] public partial bool KeepInTray { get; set; }
+    /// <summary>Opciones que solo existen con el programa real en Windows.</summary>
+    public bool IsWindows { get; }
+    public bool HasReport => _service.Report is not null;
+    [ObservableProperty] public partial bool StartsWithWindows { get; set; }
     [ObservableProperty] public partial decimal? Critical { get; set; }
     [ObservableProperty] public partial string? Message { get; set; }
 
@@ -76,6 +82,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     partial void OnReduceMotionChanged(bool value) => Save(c => c with { ReduceMotion = value });
     partial void OnKeepInTrayChanged(bool value) => Save(c => c with { KeepInTray = value });
 
+    partial void OnStartsWithWindowsChanged(bool value)
+    {
+        if (_changeTheme is null || _service.Setup is null) return;
+        try
+        {
+            _service.Setup.StartsWithWindows = value;
+            Message = null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            Message = Texts.Get("settings.startfailed");
+        }
+    }
+
     partial void OnCriticalChanged(decimal? value)
     {
         if (_changeTheme is null || value is not { } degrees) return;
@@ -85,6 +105,19 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [RelayCommand] private void Grant() => _service.CompleteSetup(allow: true);
     [RelayCommand] private void Revoke() => _service.Revoke();
+
+    [RelayCommand] private async Task RemoveReader()
+    {
+        if (_service.Setup is null) return;
+        Message = await _service.Setup.RemoveAsync() switch
+        {
+            SetupResult.Done => Texts.Get("settings.reader.removed"),
+            SetupResult.Declined => Texts.Get("home.activate.declined"),
+            _ => Texts.Get("settings.reader.failed"),
+        };
+    }
+
+    public string? CreateReport() => _service.Report is { } report ? ReportText.Create(report, _service.State) : null;
 
     public AppConfig Current => _service.Config;
 

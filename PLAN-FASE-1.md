@@ -1,6 +1,6 @@
 # VentilOS: hallazgos y plan (fase 1)
 
-Investigación del 31 de diciembre de 2026. Plan aprobado el mismo día. Las fases 2 y 3 están terminadas; la siguiente es la fase 4.
+Investigación del 31 de diciembre de 2026. Plan aprobado el mismo día. Las fases 2 y 3 están terminadas. La fase 4 está programada y a la espera de probarse en la HP.
 
 ## Resumen
 
@@ -130,6 +130,9 @@ Get-CimInstance Win32_BIOS | Select-Object SMBIOSBIOSVersion
 | [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) | 8.4.2 | MIT | Enlace entre pantallas y lógica |
 | [Figtree](https://github.com/erikdkennedy/figtree) | Incluida | OFL-1.1 | Fuente de la interfaz |
 | [LibreHardwareMonitorLib](https://www.nuget.org/packages/LibreHardwareMonitorLib/0.9.6) | 0.9.6 | MPL-2.0 | Sensores y control en PC |
+| System.Management | 10.0.16 | MIT | Modelo del equipo y sensores HP por WMI |
+| Microsoft.Extensions.Hosting.WindowsServices | 10.0.16 | MIT | Servicio de Windows |
+| System.ServiceProcess.ServiceController | 10.0.16 | MIT | Instalar y quitar el servicio |
 | RAMSPDToolkit-NDD | 1.4.2 | MPL-2.0 | RAM (dependencia de la anterior) |
 | DiskInfoToolkit | 1.1.2 | MPL-2.0 | Discos (dependencia de la anterior) |
 | HidSharp | 2.6.4 | Apache-2.0 | Dependencia de la anterior |
@@ -139,7 +142,7 @@ Get-CimInstance Win32_BIOS | Select-Object SMBIOSBIOSVersion
 
 **Conclusión: GPL-3.0 es adecuada**, y es necesaria si importamos los perfiles de NBFC. Es mi lectura de las licencias, no una opinión legal.
 
-**Sobre WinRing0:** el código de RAMSPDToolkit-NDD menciona ese nombre como opción, pero no encontré referencias a archivos de driver (`.sys`) dentro del paquete. LibreHardwareMonitor 0.9.6 usa su propia conexión con PawnIO. Añadiré una prueba automática que falle si aparece WinRing0 en el instalador.
+**Sobre WinRing0:** el código de RAMSPDToolkit-NDD menciona ese nombre como opción, pero no encontré referencias a archivos de driver (`.sys`) dentro del paquete. LibreHardwareMonitor 0.9.6 usa su propia conexión con PawnIO. Una prueba automática falla si alguna dependencia trae un archivo de driver.
 
 ## Arquitectura
 
@@ -160,6 +163,10 @@ Watchdog (proceso aparte)  <-- latido --  Servicio
 - La app envía órdenes como "ventilador 1 al 40 %". Nunca envía registros ni direcciones.
 - `LpcACPIEC` permite escribir en cualquier registro del chip. Por eso el servicio solo aceptará los registros del perfil activo, con sus límites.
 - En tu Mac, la app funciona con el simulador dentro del mismo proceso.
+
+### Estado en la fase 4
+
+El canal va solo del servicio a la app: el servicio no lee nada de lo que se le envíe. Solo pueden abrirlo las personas con sesión en el equipo, no desde la red. El servicio se copia a Archivos de programa, donde hace falta ser administrador para cambiarlo, y solo lee sensores mientras la app está abierta. Las órdenes, el motor de seguridad dentro del servicio y el watchdog llegan en la fase 5.
 
 ## Seguridad: qué protege y qué no
 

@@ -13,8 +13,8 @@
       </Grid>
     </Border>
 
-    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Raised}" Padding="32,8" DataContext="{Binding Simulator}">
-      <WrapPanel ItemSpacing="16" LineSpacing="4">
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Raised}" Padding="32,8" IsVisible="{Binding HasSimulator}">
+      <WrapPanel DataContext="{Binding Simulator}" ItemSpacing="16" LineSpacing="4">
         <TextBlock Classes="muted" Text="{s:T sim.about}" VerticalAlignment="Center"/>
         <ComboBox ItemsSource="{Binding Machines}" SelectedItem="{Binding Machine}" DisplayMemberBinding="{Binding Name}"
                   FontSize="13" MinWidth="180" AutomationProperties.Name="{s:T sim.title}"/>

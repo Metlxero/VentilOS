@@ -1,6 +1,7 @@
 using VentilOS.Core.Configuration;
 using VentilOS.Core.Control;
 using VentilOS.Core.Hardware;
+using VentilOS.Core.Ipc;
 using VentilOS.Core.Machine;
 using VentilOS.Core.Safety;
 using VentilOS.Simulator;
@@ -8,8 +9,8 @@ using VentilOS.Simulator;
 namespace VentilOS.App.Services;
 
 /// <summary>
-/// Punto único por el que la interfaz consulta y cambia los ventiladores. Hoy usa el simulador
-/// dentro del mismo proceso; en la fase 4 hablará con el servicio de Windows.
+/// Punto único por el que la interfaz consulta y cambia los ventiladores. En Windows muestra lo que
+/// lee el servicio, sin control todavía. En desarrollo usa el simulador dentro del mismo proceso.
 /// </summary>
 public sealed class ControlService : IDisposable
 {
@@ -17,7 +18,8 @@ public sealed class ControlService : IDisposable
     public const string CustomId = "custom";
 
     private readonly ConfigStore _store;
-    private SimulatedClock _clock = null!;
+    private readonly FeedClient? _feed;
+    private TimeProvider _clock = null!;
     private FanEngine _engine = null!;
     private IReadOnlyList<FanProfile> _builtIn = [];
 
@@ -25,15 +27,34 @@ public sealed class ControlService : IDisposable
     {
         _store = new ConfigStore(configPath);
         (Config, LoadOutcome) = _store.Load();
-        Machine = machine ?? SimulatedMachine.Desktop;
+        Scenario = machine ?? SimulatedMachine.Desktop;
+        Start();
+    }
+
+    /// <summary>Usa el equipo real a través del servicio.</summary>
+    public ControlService(string configPath, FeedClient feed, IWindowsSetup? setup = null)
+    {
+        _store = new ConfigStore(configPath);
+        (Config, LoadOutcome) = _store.Load();
+        (_feed, Setup) = (feed, setup);
         Start();
     }
 
     public AppConfig Config { get; private set; }
     public ConfigLoadOutcome LoadOutcome { get; }
     public bool SaveFailed { get; private set; }
-    public SimulatedMachine Machine { get; private set; }
-    public SimulatedHardware Hardware { get; private set; } = null!;
+    public MachineIdentity Machine { get; private set; } = null!;
+    public IHardwareProvider Hardware { get; private set; } = null!;
+    public IWindowsSetup? Setup { get; }
+
+    /// <summary>Solo existen con el simulador.</summary>
+    public SimulatedMachine? Scenario { get; private set; }
+    public SimulatedHardware? Simulation { get; private set; }
+
+    /// <summary>Estado de la conexión con el servicio. Con el simulador siempre está conectado.</summary>
+    public FeedStatus Link { get; private set; } = FeedStatus.Connected;
+    public HardwareReport? Report { get; private set; }
+    public bool NeedsDriver => Report is { DriverInstalled: false };
     public SupportReport Support { get; private set; } = null!;
     public EngineState State { get; private set; } = null!;
 
@@ -49,14 +70,22 @@ public sealed class ControlService : IDisposable
 
     public void Advance(TimeSpan time)
     {
-        _clock.Advance(time);
+        if (_clock is SimulatedClock simulated) simulated.Advance(time);
+        else if (_feed!.State is var state && (state.Status != Link || !ReferenceEquals(state.Report, Report)))
+        {
+            // Se conectó, se perdió la conexión o apareció un sensor.
+            _engine.Dispose();
+            Start();
+            Restructured?.Invoke();
+        }
+
         Refresh();
     }
 
     public void SwitchMachine(SimulatedMachine machine)
     {
         _engine.Dispose();
-        Machine = machine;
+        Scenario = machine;
         Start();
         Restructured?.Invoke();
     }
@@ -179,19 +208,42 @@ public sealed class ControlService : IDisposable
 
     public string SensorName(SensorDescriptor sensor) => Texts.Name(sensor.Name);
 
-    public void Dispose() => _engine.Dispose();
+    public void Dispose()
+    {
+        _engine.Dispose();
+        _feed?.Dispose();
+    }
 
     private void Start()
     {
-        _clock = new SimulatedClock();
-        Hardware = new SimulatedHardware(Machine, _clock);
+        if (_feed is not null) StartReal(_feed.State);
+        else StartSimulation(Scenario!);
+        _builtIn = BuiltInProfiles.Create(Hardware);
+        StartEngine();
+    }
+
+    private void StartReal(FeedState state)
+    {
+        _clock = TimeProvider.System;
+        (Link, Report) = (state.Status, state.Report);
+        Hardware = new FeedHardware(_feed!, Report);
+        Machine = Report?.Machine ?? new MachineIdentity("", "", "", "", FormFactor.Unknown);
+        Support = new SupportReport(Machine, SupportLevel.ReadOnly, SupportReason.ReadOnlyVersion, null, []);
+        // Sin conexión no se sabe qué equipo es: no hay que tomarlo por uno distinto.
+        if (Report is not null) Config = Config.ForMachine(Machine);
+    }
+
+    private void StartSimulation(SimulatedMachine scenario)
+    {
+        var clock = new SimulatedClock();
+        _clock = clock;
+        Hardware = Simulation = new SimulatedHardware(scenario, clock);
+        Machine = scenario.Identity;
         var catalog = new ModelCatalog([
             new CatalogEntry(SimulatedMachine.Laptop.Identity.Model, "Simulador", "Simulador", ProfileTrust.Untested, CanRestore: true),
         ]);
-        Support = catalog.Evaluate(Machine.Detect(), Machine.Fans.Any(f => f is { IsControllable: true, CanRestore: true }));
-        Config = Config.ForMachine(Machine.Identity);
-        _builtIn = BuiltInProfiles.Create(Hardware);
-        StartEngine();
+        Support = catalog.Evaluate(scenario.Detect(), scenario.Fans.Any(f => f is { IsControllable: true, CanRestore: true }));
+        Config = Config.ForMachine(Machine);
     }
 
     private void StartEngine()

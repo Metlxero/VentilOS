@@ -18,6 +18,7 @@
         </Grid>
         <CheckBox IsChecked="{Binding ReduceMotion}"><TextBlock Text="{s:T settings.motion}" TextWrapping="Wrap"/></CheckBox>
         <CheckBox IsChecked="{Binding KeepInTray}"><TextBlock Text="{s:T settings.tray}" TextWrapping="Wrap"/></CheckBox>
+        <CheckBox IsChecked="{Binding StartsWithWindows}" IsVisible="{Binding IsWindows}"><TextBlock Text="{s:T settings.start}" TextWrapping="Wrap"/></CheckBox>
       </StackPanel>
 
       <StackPanel Spacing="12" IsVisible="{Binding CanControl}">
@@ -48,6 +49,14 @@
         <TextBlock Classes="section" Text="{s:T settings.machine}" Margin="0,0,0,4"/>
         <TextBlock Text="{Binding MachineName}" TextWrapping="Wrap"/>
         <TextBlock Classes="soft" Text="{Binding SupportText}"/>
+        <Button Content="{s:T settings.report}" Click="SaveReport" IsVisible="{Binding HasReport}" Margin="0,8,0,0"/>
+        <TextBlock Classes="muted" Text="{s:T settings.report.about}" IsVisible="{Binding HasReport}"/>
+      </StackPanel>
+
+      <StackPanel Spacing="8" IsVisible="{Binding IsWindows}">
+        <TextBlock Classes="section" Text="{s:T settings.reader}"/>
+        <TextBlock Classes="soft" Text="{s:T settings.reader.about}"/>
+        <Button Content="{s:T settings.reader.remove}" Command="{Binding RemoveReaderCommand}"/>
       </StackPanel>
     </StackPanel>
   </ScrollViewer>

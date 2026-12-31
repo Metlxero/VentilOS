@@ -5,7 +5,7 @@
     <Grid ColumnDefinitions="5*,6*" ColumnSpacing="48" MaxWidth="920" Margin="48,32" VerticalAlignment="Center">
       <c:FanDial Speed="30" MaxWidth="340" Height="340" HorizontalAlignment="Stretch"/>
       <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="16">
-        <TextBlock Classes="title" Text="{s:T welcome.title}"/>
+        <TextBlock Classes="title" Text="{Binding Title}"/>
         <TextBlock Classes="soft" Text="{Binding About}"/>
         <TextBlock Classes="soft" Text="{s:T welcome.promise}" IsVisible="{Binding CanControl}"/>
         <StackPanel Spacing="8" Margin="0,8,0,0" HorizontalAlignment="Left">
@@ -17,7 +17,7 @@
         </StackPanel>
         <StackPanel Margin="0,16,0,0">
           <TextBlock Classes="muted" Text="{Binding Machine}"/>
-          <TextBlock Classes="muted" Text="{Binding SupportText}"/>
+          <TextBlock Classes="muted" Text="{Binding SupportText}" IsVisible="{Binding SupportText, Converter={x:Static ObjectConverters.IsNotNull}}"/>
         </StackPanel>
       </StackPanel>
     </Grid>

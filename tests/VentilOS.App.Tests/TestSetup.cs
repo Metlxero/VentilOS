@@ -32,10 +32,24 @@ public sealed class Stage : IDisposable
         Application.Current!.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
         Service = new ControlService(Path.Combine(_folder, "config.json"), machine);
         if (allow) Service.CompleteSetup(allow: true);
-        Shell = new ShellViewModel(Service, _ => { }, _ => { });
-        Window = new MainWindow { Width = width, Height = height, Content = new ShellView(), DataContext = Shell };
-        Window.Show();
+        (Shell, Window) = Open(width, height);
+    }
+
+    /// <summary>Con el equipo real en lugar del simulador.</summary>
+    public Stage(VentilOS.Core.Ipc.FeedClient feed, IWindowsSetup setup)
+    {
+        Texts.Use("es");
+        Service = new ControlService(Path.Combine(_folder, "config.json"), feed, setup);
+        (Shell, Window) = Open(960, 1000);
+    }
+
+    private (ShellViewModel, Window) Open(int width, int height)
+    {
+        var shell = new ShellViewModel(Service, _ => { }, _ => { });
+        var window = new MainWindow { Width = width, Height = height, Content = new ShellView(), DataContext = shell };
+        window.Show();
         Settle();
+        return (shell, window);
     }
 
     public ControlService Service { get; }

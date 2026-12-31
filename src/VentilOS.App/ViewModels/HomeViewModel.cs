@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.Input;
 using VentilOS.App.Services;
 using VentilOS.Core.Control;
 using VentilOS.Core.Hardware;
+using VentilOS.Core.Machine;
+using VentilOS.Core.Ipc;
 using VentilOS.Core.Safety;
 
 namespace VentilOS.App.ViewModels;
@@ -44,6 +46,10 @@ public sealed partial class FanLine(string name) : ObservableObject
 /// <summary>Pantalla principal: cómo está la computadora y las teclas de velocidad.</summary>
 public sealed partial class HomeViewModel : ObservableObject
 {
+    public const string DriverPage = "https://pawnio.eu/";
+
+    // Solo para dibujar el giro cuando el equipo no informa porcentaje. No se muestra como dato.
+    private const double TypicalTopRpm = 4500;
     private const int MaximumOtherFans = 3;
     private static readonly ComponentKind[] Shown = [ComponentKind.Cpu, ComponentKind.Gpu, ComponentKind.Memory, ComponentKind.Storage];
 
@@ -87,9 +93,27 @@ public sealed partial class HomeViewModel : ObservableObject
 
     public bool ShowKeys => _service is { CanControl: true, HasPermission: true };
     public bool ShowPermission => _service is { CanControl: true, HasPermission: false };
-    public bool ShowReadOnly => !_service.CanControl;
+    public bool ShowReadOnly => !_service.CanControl && _service.Link == FeedStatus.Connected;
+
+    public bool ShowActivate => _service.Link is FeedStatus.Unavailable or FeedStatus.Incompatible;
+    public bool ShowDriver => _service.NeedsDriver;
+    public string ActivateTitle => Texts.Get(_service.Link == FeedStatus.Incompatible ? "home.update.title" : "home.activate.title");
+    [ObservableProperty] public partial string? ActivateProblem { get; set; }
+
+    [RelayCommand] private async Task Activate()
+    {
+        ActivateProblem = null;
+        if (_service.Setup is null) return;
+        ActivateProblem = await _service.Setup.ActivateAsync() switch
+        {
+            SetupResult.Declined => Texts.Get("home.activate.declined"),
+            SetupResult.Failed => Texts.Get("home.activate.failed"),
+            _ => null,
+        };
+    }
     public string ReadOnlyTitle => Texts.Get(_service.Hardware.Sensors.Count + _service.Hardware.Fans.Count == 0
-        ? "home.nothing.title" : "home.readonly.title");
+        ? "home.nothing.title"
+        : _service.Support.Reason == SupportReason.ReadOnlyVersion ? "home.version.title" : "home.readonly.title");
     public string SupportText => Wording.Support(_service.Support.Reason);
 
     [ObservableProperty] public partial string Headline { get; set; } = "";
@@ -116,7 +140,8 @@ public sealed partial class HomeViewModel : ObservableObject
             var value = Hottest(state, sensors);
             item.Level = Wording.Level(kind, value, item.Level);
             item.Value = Wording.Temperature(value);
-            item.State = sensors.Length == 0 ? Texts.Get("component.memory.missing") : Wording.Name(item.Level);
+            item.State = sensors.Length == 0 ? Texts.Get(_service.NeedsDriver ? "component.needsdriver" : "component.memory.missing")
+                : value is null && _service.NeedsDriver && kind == ComponentKind.Cpu ? Texts.Get("component.needsdriver") : Wording.Name(item.Level);
         }
 
         _overall = _temperatures.Where(t => t.Kind is ComponentKind.Cpu or ComponentKind.Gpu)
@@ -127,13 +152,15 @@ public sealed partial class HomeViewModel : ObservableObject
             HeatLevel.Cool => "home.cool",
             HeatLevel.Warm => "home.warm",
             HeatLevel.Hot => "home.hot",
+            _ when _service.Link == FeedStatus.Connecting => "home.connecting",
+            _ when ShowActivate => "home.off",
             _ => "home.unknown",
         });
 
         // Si un ventilador falla, el dibujo lo muestra a él en lugar del principal.
         var main = state.Fans.FirstOrDefault(f => f.IsStalled) ?? state.Fans.FirstOrDefault();
-        Speed = main is null ? 0 : main.Rpm == 0 ? 0 : main.Percent ?? 0;
-        Pace = main is null ? Texts.Get("fan.none") : Wording.FanPace(main.Percent, main.Rpm);
+        Speed = main is null || main.Rpm == 0 ? 0 : main.Percent ?? Math.Clamp((main.Rpm ?? 0) / TypicalTopRpm * 100, 0, 100);
+        Pace = _service.Link != FeedStatus.Connected ? "" : main is null ? Texts.Get("fan.none") : Wording.FanPace(main.Percent, main.Rpm);
         FanName = main is null || state.Fans.Count == 1 ? "" : _service.FanName(main.Fan);
         (BigNumber, BigUnit) = main switch
         {

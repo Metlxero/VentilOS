@@ -35,7 +35,7 @@ public class ScreenTests
     public void Home_critical()
     {
         using var stage = new Stage();
-        stage.Service.Hardware.SetSensor("cpu.package", 96);
+        stage.Service.Simulation!.SetSensor("cpu.package", 96);
         stage.Run(3).Shot("05-critico");
     }
 
@@ -73,7 +73,7 @@ public class ScreenTests
     public void Trial_bar_and_stopped_fan()
     {
         using var stage = new Stage(dark: true);
-        stage.Service.Hardware.BlockFan("cpu.fan");
+        stage.Service.Simulation!.BlockFan("cpu.fan");
         stage.Run(8);
         stage.Service.Try("cpu.fan", new VentilOS.Core.Control.FixedSetting(60));
         stage.Run(3).Shot("12-detenido-y-prueba");

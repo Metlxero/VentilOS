@@ -1,0 +1,24 @@
+VentilOS, versión de prueba para Windows 10 y 11 de 64 bits
+
+Esta versión SOLO LEE: muestra temperaturas y velocidad del ventilador.
+No puede cambiar la velocidad de ningún ventilador.
+
+CÓMO PROBARLA
+1. Descomprime la carpeta completa. No abras el programa desde el ZIP.
+2. Abre VentilOS.App.
+3. Pulsa "Activar" y acepta el permiso de Windows. Instala el servicio que lee los sensores.
+4. Si pide PawnIO, pulsa "Abrir la página oficial", descárgalo e instálalo.
+   Deja marcada la edición oficial, la que está firmada.
+5. En Ajustes, pulsa "Guardar un informe" y envía ese archivo.
+
+SI WINDOWS MUESTRA UN AVISO
+Esta versión de prueba no tiene firma digital, así que Windows puede decir que no reconoce al autor.
+No desactives el antivirus ni ninguna protección. Si Windows bloquea el programa, para ahí y avisa
+qué mensaje salió.
+
+CÓMO QUITARLA
+1. En Ajustes, desmarca "Abrir junto al reloj al encender la computadora" y pulsa "Quitar la lectura".
+2. Cierra el programa desde su icono junto al reloj y borra la carpeta.
+PawnIO se quita desde Aplicaciones instaladas, en la Configuración de Windows.
+
+Licencia GPL-3.0, incluida en LICENSE.txt. Sin garantía.

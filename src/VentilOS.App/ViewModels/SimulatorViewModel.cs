@@ -10,6 +10,8 @@ public sealed partial class SimulatorViewModel : ObservableObject
     private readonly ControlService _service;
     private bool _syncing;
 
+    private SimulatedHardware Simulation => _service.Simulation!;
+
     public SimulatorViewModel(ControlService service)
     {
         _service = service;
@@ -21,9 +23,9 @@ public sealed partial class SimulatorViewModel : ObservableObject
         ];
         Faults = [.. new[] { "none", "hot", "sensor", "fan", "write" }.Select(f => new Choice<string>(f, Texts.Get("sim.fault." + f)))];
         _syncing = true;
-        Machine = Machines.First(m => m.Value == service.Machine);
+        Machine = Machines.First(m => m.Value == service.Scenario);
         Fault = Faults[0];
-        Load = service.Hardware.Load;
+        Load = Simulation.Load;
         _syncing = false;
     }
 
@@ -38,7 +40,7 @@ public sealed partial class SimulatorViewModel : ObservableObject
     public void Sync()
     {
         _syncing = true;
-        if (Machine.Value != _service.Machine) Machine = Machines.First(m => m.Value == _service.Machine);
+        if (Machine.Value != _service.Scenario) Machine = Machines.First(m => m.Value == _service.Scenario);
         _syncing = false;
     }
 
@@ -47,19 +49,19 @@ public sealed partial class SimulatorViewModel : ObservableObject
         if (_syncing || value is null) return;
         _service.SwitchMachine(value.Value);
         _syncing = true;
-        (Fault, Load) = (Faults[0], _service.Hardware.Load);
+        (Fault, Load) = (Faults[0], Simulation.Load);
         _syncing = false;
     }
 
     partial void OnLoadChanged(double value)
     {
-        if (!_syncing) _service.Hardware.Load = value;
+        if (!_syncing) Simulation.Load = value;
     }
 
     partial void OnFaultChanged(Choice<string> value)
     {
         if (_syncing || value is null) return;
-        var hardware = _service.Hardware;
+        var hardware = Simulation;
         string[] processor = ["cpu.package", "cpu.core1", "cpu.core2"];
         foreach (var id in processor) hardware.RepairSensor(id);
         foreach (var fan in hardware.Fans) hardware.BlockFan(fan.Id, false);

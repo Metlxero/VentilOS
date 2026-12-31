@@ -24,7 +24,15 @@ public sealed partial class ShellView : UserControl { public ShellView() => Aval
 
 public sealed partial class WelcomeView : UserControl { public WelcomeView() => AvaloniaXamlLoader.Load(this); }
 
-public sealed partial class HomeView : UserControl { public HomeView() => AvaloniaXamlLoader.Load(this); }
+public sealed partial class HomeView : UserControl
+{
+    public HomeView() => AvaloniaXamlLoader.Load(this);
+
+    private async void OpenDriverPage(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is { } top) await top.Launcher.LaunchUriAsync(new Uri(HomeViewModel.DriverPage));
+    }
+}
 
 public sealed partial class DetailsView : UserControl { public DetailsView() => AvaloniaXamlLoader.Load(this); }
 
@@ -45,6 +53,20 @@ public sealed partial class SettingsView : UserControl
         stream.SetLength(0);
         await stream.WriteAsync(Encoding.UTF8.GetBytes(ConfigStore.Export(model.Current)));
         model.Message = Texts.Get("settings.exported");
+    });
+
+    private async void SaveReport(object? sender, RoutedEventArgs e) => await WithFiles(async (storage, model) =>
+    {
+        if (model.CreateReport() is not { } text) return;
+        using var file = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            SuggestedFileName = $"informe-{AppInfo.Name}.txt", DefaultExtension = "txt",
+        });
+        if (file is null) return;
+        await using var stream = await file.OpenWriteAsync();
+        stream.SetLength(0);
+        await stream.WriteAsync(Encoding.UTF8.GetBytes(text));
+        model.Message = Texts.Get("settings.reportsaved");
     });
 
     private async void Import(object? sender, RoutedEventArgs e) => await WithFiles(async (storage, model) =>
