@@ -80,6 +80,7 @@ public sealed partial class FanEditor : ObservableObject
     public string? Notice => _fan switch
     {
         { IsControllable: true, CanRestore: false } => Texts.Get("details.norestore"),
+        _ when _service.Support.Reason == VentilOS.Core.Machine.SupportReason.ReadOnlyVersion => Texts.Get("details.version"),
         _ when !CanControl => Texts.Get("details.readonly"),
         { Kind: FanKind.Pump } => Texts.Get("details.pump"),
         _ => null,

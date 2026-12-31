@@ -14,11 +14,15 @@ using VentilOS.Core;
 using VentilOS.Core.Configuration;
 using VentilOS.Core.Control;
 using VentilOS.Core.Hardware;
+using VentilOS.Core.Ipc;
 
 namespace VentilOS.App;
 
 public sealed class App : Application
 {
+    public static bool UseSimulator { get; set; } = true;
+    public static bool StartInTray { get; set; }
+
     /// <summary>Dónde se guardan los ajustes. Las pruebas usan otra ruta para no tocar los del usuario.</summary>
     public static string ConfigPath { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppInfo.Name, "config.json");
@@ -41,7 +45,9 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             Name = AppInfo.Name;
-            _service = new ControlService(ConfigPath);
+            _service = UseSimulator || !OperatingSystem.IsWindows()
+                ? new ControlService(ConfigPath)
+                : new ControlService(ConfigPath, new FeedClient(), new WindowsSetup());
             Texts.Use(_service.Config.Language);
             UseTheme(_service.Config.Theme);
             if (PlatformSettings is { } platform)
@@ -76,7 +82,8 @@ public sealed class App : Application
             CreateTray(desktop);
             _service.Updated += UpdateTray;
             _service.Restructured += () => CreateTray(desktop);
-            desktop.MainWindow = _window;
+            if (!StartInTray) desktop.MainWindow = _window;
+            Program.OpenRequested += () => Dispatcher.UIThread.Post(OpenWindow);
 
             var timer = new DispatcherTimer { Interval = Second };
             timer.Tick += (_, _) => _service.Advance(Second);

@@ -26,7 +26,20 @@ public static class Texts
     public static string Format(string key, params object[] values) => string.Format(Culture, Get(key), values);
 
     /// <summary>Traduce los nombres genéricos de sensores y ventiladores. Los propios del hardware se respetan.</summary>
-    public static string Name(string name) => Names.TryGetValue(name, out var english) && IsEnglish ? english : name;
+    public static string Name(string name)
+    {
+        if (!IsEnglish) return name;
+        if (Names.TryGetValue(name, out var english)) return english;
+        foreach (var (start, translated) in Prefixes)
+            if (name.StartsWith(start, StringComparison.Ordinal)) return translated + name[start.Length..];
+        return name;
+    }
+
+    private static readonly (string Start, string English)[] Prefixes =
+    [
+        ("Procesador, núcleo ", "Processor, core "), ("Memoria RAM, módulo ", "Memory (RAM), module "),
+        ("Disco ", "Disk "), ("Ventilador ", "Fan "),
+    ];
 
     public static bool Has(string key) => All.ContainsKey(key);
 
@@ -37,6 +50,10 @@ public static class Texts
         ["nav.settings"] = ("Ajustes", "Settings"),
 
         ["welcome.title"] = ("Elige cuánto ruido hace tu computadora", "Choose how loud your computer is"),
+        ["welcome.title.read"] = ("Mira cómo está tu computadora", "See how your computer is doing"),
+        ["welcome.version"] = (
+            "Aquí ves la temperatura de tu computadora y la velocidad de su ventilador. Esta versión todavía no la cambia.",
+            "See your computer's temperature and its fan speed. This version can't change it yet."),
         ["welcome.can"] = (
             "Aquí puedes hacer que los ventiladores giren más despacio para tener silencio, o más rápido para enfriar. Si algo se calienta demasiado, suben solos.",
             "Slow the fans down for silence, or speed them up to cool things off. If something gets too hot, they speed up on their own."),
@@ -56,7 +73,26 @@ public static class Texts
         ["home.warm"] = ("Tu computadora está algo caliente", "Your computer is a bit warm"),
         ["home.hot"] = ("Tu computadora está muy caliente", "Your computer is very hot"),
         ["home.unknown"] = ("No se puede leer la temperatura", "The temperature can't be read"),
-        ["fan.none"] = ("No se detectó ningún ventilador", "No fan was found"),
+        ["home.connecting"] = ("Leyendo tu computadora", "Reading your computer"),
+        ["home.off"] = ("La lectura está apagada", "Reading is off"),
+        ["home.activate.title"] = ("Activa la lectura de sensores", "Turn on sensor reading"),
+        ["home.update.title"] = ("Hay que actualizar la lectura de sensores", "Sensor reading needs an update"),
+        ["home.activate.body"] = (
+            "Windows te pedirá permiso. Solo se leen temperaturas y velocidad: no se cambia nada en tus ventiladores.",
+            "Windows will ask for permission. It only reads temperatures and speed: nothing about your fans is changed."),
+        ["home.activate.button"] = ("Activar", "Turn on"),
+        ["home.activate.declined"] = ("Windows no recibió tu permiso, así que no se cambió nada.", "Windows didn't get your permission, so nothing changed."),
+        ["home.activate.failed"] = (
+            "No se pudo activar. Descomprime la carpeta completa del programa y prueba otra vez.",
+            "It couldn't be turned on. Extract the program's whole folder and try again."),
+        ["home.driver.title"] = ("Falta una pieza para ver la temperatura del procesador", "One piece is missing to see the processor temperature"),
+        ["home.driver.body"] = (
+            "Se llama PawnIO, es gratis y de código abierto. Descárgala de su página oficial e instálala.",
+            "It's called PawnIO, and it's free and open source. Download it from its official page and install it."),
+        ["home.driver.button"] = ("Abrir la página oficial", "Open the official page"),
+        ["home.version.title"] = ("Por ahora solo puedes mirar", "For now you can only look"),
+        ["fan.turning"] = ("El ventilador está girando", "The fan is spinning"),
+        ["fan.none"] = ("Tu computadora no informa la velocidad de su ventilador", "Your computer doesn't report its fan speed"),
         ["fan.nodata"] = ("No se sabe a qué velocidad gira el ventilador", "The fan speed is unknown"),
         ["fan.stopped"] = ("El ventilador está detenido", "The fan is stopped"),
         ["fan.slow"] = ("El ventilador gira despacio", "The fan is spinning slowly"),
@@ -159,6 +195,7 @@ public static class Texts
         ["details.try"] = ("Probar", "Try it"),
         ["details.pick"] = ("Elige al menos una temperatura", "Pick at least one temperature"),
         ["details.readonly"] = ("Solo lectura en este equipo", "Read-only on this computer"),
+        ["details.version"] = ("Esta versión todavía no cambia la velocidad", "This version can't change the speed yet"),
         ["details.norestore"] = (
             "No se puede controlar: no se conoce una forma segura de devolverlo al modo automático.",
             "Can't be controlled: there's no known safe way to return it to automatic."),
@@ -180,6 +217,20 @@ public static class Texts
         ["settings.language"] = ("Idioma", "Language"),
         ["settings.motion"] = ("Mantener quieto el dibujo del ventilador", "Keep the fan drawing still"),
         ["settings.tray"] = ("Al cerrar la ventana, seguir junto al reloj", "When the window closes, stay by the clock"),
+        ["settings.start"] = ("Abrir junto al reloj al encender la computadora", "Open by the clock when the computer starts"),
+        ["settings.startfailed"] = ("Windows no permitió cambiar el inicio automático.", "Windows didn't allow changing automatic start."),
+        ["settings.report"] = ("Guardar un informe", "Save a report"),
+        ["settings.report.about"] = (
+            "Un archivo de texto con el modelo, los sensores y los ventiladores. No incluye números de serie.",
+            "A text file with the model, sensors and fans. It has no serial numbers."),
+        ["settings.reportsaved"] = ("Informe guardado", "Report saved"),
+        ["settings.reader"] = ("Lectura de sensores", "Sensor reading"),
+        ["settings.reader.about"] = (
+            "Es un servicio de Windows que lee tu computadora. Quítalo antes de borrar el programa.",
+            "It's a Windows service that reads your computer. Remove it before deleting the program."),
+        ["settings.reader.remove"] = ("Quitar la lectura", "Remove reading"),
+        ["settings.reader.removed"] = ("Se quitó la lectura de sensores", "Sensor reading was removed"),
+        ["settings.reader.failed"] = ("No se pudo quitar. Reinicia la computadora y prueba otra vez.", "It couldn't be removed. Restart the computer and try again."),
         ["settings.safety"] = ("Protección", "Protection"),
         ["settings.critical"] = ("Ventiladores al máximo si se llega a", "Fans at full speed when reaching"),
         ["settings.critical.about"] = (
@@ -204,6 +255,8 @@ public static class Texts
         ["support.notincatalog"] = ("Este modelo todavía no está en la lista de laptops compatibles.", "This model isn't on the list of supported laptops yet."),
         ["support.unknown"] = ("La computadora no informa su modelo, así que no se puede comprobar si es compatible.", "The computer doesn't report its model, so support can't be checked."),
         ["support.unsafe"] = ("Hay datos de este modelo, pero no son lo bastante seguros para usarlos.", "There is data for this model, but it isn't safe enough to use."),
+        ["support.version"] = ("Esta versión lee las temperaturas, pero todavía no cambia la velocidad.", "This version reads temperatures but can't change the speed yet."),
+        ["component.needsdriver"] = ("Falta PawnIO", "PawnIO is missing"),
         ["support.nocontroller"] = ("La placa de esta PC no permite cambiar la velocidad de los ventiladores.", "This PC's board doesn't allow changing the fan speed."),
 
         ["tray.open"] = ("Abrir", "Open"),
@@ -225,6 +278,11 @@ public static class Texts
         ["sim.fault.write"] = ("Ventilador no responde", "Fan not responding"),
 
         ["name.fan"] = ("Ventilador", "Fan"),
+        ["name.gpu"] = ("Tarjeta gráfica", "Graphics card"),
+        ["name.gpu.hot"] = ("Tarjeta gráfica, punto más caliente", "Graphics card, hottest spot"),
+        ["name.gpu.memory"] = ("Tarjeta gráfica, memoria", "Graphics card, memory"),
+        ["name.gpu.fan"] = ("Ventilador de la tarjeta gráfica", "Graphics card fan"),
+        ["name.load"] = ("Uso", "Load"),
         ["name.cpu.package"] = ("Procesador", "Processor"),
         ["name.cpu.core1"] = ("Procesador, núcleo 1", "Processor, core 1"),
         ["name.cpu.core2"] = ("Procesador, núcleo 2", "Processor, core 2"),

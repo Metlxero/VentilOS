@@ -40,7 +40,7 @@ public class BehaviorTests
         using var stage = new Stage();
         Click(stage, Find<ToggleButton>(stage, b => Equals(b.Content, "Máximo")));
         stage.Run(1);
-        Assert.Equal(100, stage.Service.Hardware.PercentOf("cpu.fan"));
+        Assert.Equal(100, stage.Service.Simulation!.PercentOf("cpu.fan"));
         Assert.Equal(["Máximo"], stage.Window.GetVisualDescendants().OfType<ToggleButton>()
             .Where(b => b.Classes.Contains("key") && b.IsChecked == true).Select(b => (string)b.Content!));
 
@@ -54,10 +54,10 @@ public class BehaviorTests
     public void Automatic_key_returns_the_fans()
     {
         using var stage = new Stage().Run(2);
-        Assert.False(stage.Service.Hardware.IsAutomatic("cpu.fan"));
+        Assert.False(stage.Service.Simulation!.IsAutomatic("cpu.fan"));
         Click(stage, Find<ToggleButton>(stage, b => Equals(b.Content, "Automático")));
         stage.Run(1);
-        Assert.All(stage.Service.Hardware.Fans, f => Assert.True(stage.Service.Hardware.IsAutomatic(f.Id)));
+        Assert.All(stage.Service.Simulation!.Fans, f => Assert.True(stage.Service.Simulation!.IsAutomatic(f.Id)));
     }
 
     [AvaloniaFact]
@@ -68,7 +68,7 @@ public class BehaviorTests
         Click(stage, Find<Button>(stage, b => Equals(b.Content, Texts.Get("welcome.look"))));
         stage.Run(30);
         Assert.True(Home(stage).ShowPermission);
-        Assert.Empty(stage.Service.Hardware.Writes);
+        Assert.Empty(stage.Service.Simulation!.Writes);
     }
 
     [AvaloniaFact]
@@ -77,16 +77,16 @@ public class BehaviorTests
         using var stage = new Stage().Run(2);
         Assert.Null(Home(stage).AlertTitle);
 
-        stage.Service.Hardware.BlockFan("cpu.fan");
+        stage.Service.Simulation!.BlockFan("cpu.fan");
         stage.Run(9);
         Assert.Equal(Texts.Get("alert.stalled.title"), Home(stage).AlertTitle);
         Assert.StartsWith("Ventilador del procesador", Home(stage).AlertBody);
         Assert.Equal(0, Home(stage).Speed);
-        stage.Service.Hardware.BlockFan("cpu.fan", false);
+        stage.Service.Simulation!.BlockFan("cpu.fan", false);
         stage.Run(3);
         Assert.Null(Home(stage).AlertTitle);
 
-        foreach (var id in new[] { "cpu.package", "cpu.core1", "cpu.core2" }) stage.Service.Hardware.RemoveSensor(id);
+        foreach (var id in new[] { "cpu.package", "cpu.core1", "cpu.core2" }) stage.Service.Simulation!.RemoveSensor(id);
         stage.Run(2);
         Assert.Equal(Texts.Get("alert.safe.title"), Home(stage).AlertTitle);
     }
@@ -116,7 +116,7 @@ public class BehaviorTests
         stage.Settle();
         Click(stage, Find<Button>(stage, b => Equals(b.Content, "Conservar")));
         stage.Run(20);
-        Assert.Equal(80, stage.Service.Hardware.PercentOf("cpu.fan"));
+        Assert.Equal(80, stage.Service.Simulation!.PercentOf("cpu.fan"));
         Assert.Equal(ControlService.CustomId, stage.Service.Config.ActiveProfileId);
         stage.Go(Section.Home);
         Assert.DoesNotContain(Home(stage).Keys, k => k.IsPressed);

@@ -4,6 +4,8 @@ using VentilOS.App.Services;
 using VentilOS.Core;
 using VentilOS.Core.Configuration;
 using VentilOS.Core.Control;
+using VentilOS.Core.Ipc;
+using VentilOS.Core.Machine;
 
 namespace VentilOS.App.ViewModels;
 
@@ -11,9 +13,11 @@ public enum Section { Home, Details, Settings }
 
 public sealed partial class WelcomeViewModel(ControlService service) : ObservableObject
 {
-    public string Machine => Texts.Format("welcome.machine", Wording.MachineName(service.Machine.Identity));
-    public string About => Texts.Get(service.CanControl ? "welcome.can" : "welcome.cannot");
-    public string SupportText => Wording.Support(service.Support.Reason);
+    public string Machine => Texts.Format("welcome.machine", Wording.MachineName(service.Machine));
+    public string About => Texts.Get(service.CanControl ? "welcome.can"
+        : service.Support.Reason == SupportReason.ReadOnlyVersion ? "welcome.version" : "welcome.cannot");
+    public string Title => Texts.Get(CanControl ? "welcome.title" : "welcome.title.read");
+    public string? SupportText => service.Support.Reason == SupportReason.ReadOnlyVersion ? null : Wording.Support(service.Support.Reason);
     public bool CanControl => service.CanControl;
     public bool CannotControl => !CanControl;
 
@@ -33,7 +37,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         _service = service;
         _changeLanguage = changeLanguage;
         _changeTheme = changeTheme;
-        Simulator = new SimulatorViewModel(service);
+        if (service.Simulation is not null) Simulator = new SimulatorViewModel(service);
         Page = page;
         service.Updated += Update;
         service.Restructured += Rebuild;
@@ -41,7 +45,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     }
 
     public string Title => AppInfo.Name;
-    public SimulatorViewModel Simulator { get; }
+    public SimulatorViewModel? Simulator { get; }
+    public bool HasSimulator => Simulator is not null;
 
     [ObservableProperty] public partial object? Content { get; set; }
     [ObservableProperty] public partial bool ShowNavigation { get; set; }
@@ -83,7 +88,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     private void Rebuild()
     {
         var selected = (Content as DetailsViewModel)?.SelectedFan?.Id;
-        ShowNavigation = _service.Config.SetupCompleted;
+        // La bienvenida espera a conocer el equipo. Sin conexión, Inicio explica cómo activarla.
+        ShowNavigation = _service.Config.SetupCompleted || _service.Link != FeedStatus.Connected;
         Content = !ShowNavigation ? new WelcomeViewModel(_service)
             : Page switch
             {
@@ -91,7 +97,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
                 Section.Settings => new SettingsViewModel(_service, _changeLanguage, _changeTheme),
                 _ => new HomeViewModel(_service),
             };
-        Simulator.Sync();
+        Simulator?.Sync();
         UpdateTrial();
     }
 

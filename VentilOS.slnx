@@ -2,7 +2,9 @@
   <Folder Name="/src/">
     <Project Path="src/VentilOS.App/VentilOS.App.csproj" />
     <Project Path="src/VentilOS.Core/VentilOS.Core.csproj" />
+    <Project Path="src/VentilOS.Service/VentilOS.Service.csproj" />
     <Project Path="src/VentilOS.Simulator/VentilOS.Simulator.csproj" />
+    <Project Path="src/VentilOS.Windows/VentilOS.Windows.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/VentilOS.App.Tests/VentilOS.App.Tests.csproj" />

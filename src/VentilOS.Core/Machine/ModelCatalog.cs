@@ -19,6 +19,8 @@ public enum SupportReason
 {
     DesktopController, VendorMethod, ExactProfile,
     ModelNotInCatalog, ModelUnknown, ProfileWithoutRestore, ProfileNeedsReview, AmbiguousProfile, NoDesktopController,
+    /// <summary>Esta versión del programa todavía no controla hardware real.</summary>
+    ReadOnlyVersion,
 }
 
 /// <param name="SimilarModels">Solo informativo: un perfil parecido nunca se activa.</param>
