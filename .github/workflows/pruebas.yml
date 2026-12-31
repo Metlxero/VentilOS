@@ -13,27 +13,38 @@ concurrency:
   group: pruebas-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+# Trabajos independientes: corren a la vez.
 jobs:
-  windows:
+  pruebas:
+    strategy:
+      fail-fast: false
+      matrix:
+        proyecto: [VentilOS.Tests, VentilOS.App.Tests]
+    name: ${{ matrix.proyecto }}
     runs-on: windows-latest
-    timeout-minutes: 40
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: 1
-      DOTNET_NOLOGO: 1
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
-
-      - name: Compilar
+      - name: Compilar todo
         run: dotnet build VentilOS.slnx
+      - name: Pruebas
+        run: dotnet test --no-build tests/${{ matrix.proyecto }}
 
-      - name: Pruebas del núcleo
-        run: dotnet test --no-build tests/VentilOS.Tests
-
-      - name: Pruebas de la interfaz
-        run: dotnet test --no-build tests/VentilOS.App.Tests
+  instalador:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
 
       - name: Crear el instalador
         shell: bash
