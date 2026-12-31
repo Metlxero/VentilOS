@@ -1,0 +1,41 @@
+using VentilOS.Core.Hardware;
+
+namespace VentilOS.Core.Control;
+
+/// <summary>Conjunto de ajustes por ventilador. Los que no aparecen quedan en automático.</summary>
+public sealed record FanProfile(string Id, string Name, IReadOnlyDictionary<string, FanSetting> Fans);
+
+public static class BuiltInProfiles
+{
+    public const string SilentId = "silent";
+    public const string BalancedId = "balanced";
+    public const string GamingId = "gaming";
+    public const string MaximumId = "maximum";
+
+    private static readonly FanCurve Silent = new([new(40, 25), new(60, 35), new(75, 60), new(85, 100)]);
+    private static readonly FanCurve Balanced = new([new(40, 30), new(55, 45), new(70, 70), new(82, 100)]);
+    private static readonly FanCurve Gaming = new([new(40, 45), new(55, 60), new(68, 85), new(78, 100)]);
+
+    /// <summary>Crea los perfiles para los ventiladores y sensores reales del equipo.</summary>
+    public static IReadOnlyList<FanProfile> Create(IHardwareProvider hardware)
+    {
+        var inputs = hardware.Sensors
+            .Where(s => s is { Kind: SensorKind.Temperature, IsPrimary: true, Component: ComponentKind.Cpu or ComponentKind.Gpu })
+            .Select(s => new MixInput(s.Id)).ToArray();
+
+        FanProfile Build(string id, string name, FanCurve curve) => new(id, name, hardware.Fans
+            .Where(f => f.IsControllable)
+            .ToDictionary(f => f.Id, f => inputs.Length == 0
+                ? AutomaticSetting.Instance
+                : (FanSetting)new CurveSetting(curve, new SensorMix(MixMode.Maximum, inputs))));
+
+        return
+        [
+            Build(SilentId, "Silencio", Silent),
+            Build(BalancedId, "Equilibrado", Balanced),
+            Build(GamingId, "Juego", Gaming),
+            new(MaximumId, "Máximo", hardware.Fans.Where(f => f.IsControllable)
+                .ToDictionary(f => f.Id, f => (FanSetting)new FixedSetting(100))),
+        ];
+    }
+}
