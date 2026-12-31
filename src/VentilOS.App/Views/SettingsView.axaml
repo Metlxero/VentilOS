@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:VentilOS.App.ViewModels" xmlns:s="using:VentilOS.App.Services" xmlns:c="using:VentilOS.App.Controls"
+             x:Class="VentilOS.App.Views.SettingsView" x:DataType="vm:SettingsViewModel">
+  <ScrollViewer>
+    <StackPanel MaxWidth="640" Margin="32,8,32,32" Spacing="32">
+      <TextBlock Text="{Binding Message}" TextWrapping="Wrap" FontWeight="Medium" AutomationProperties.LiveSetting="Polite"
+                 IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+      <StackPanel Spacing="12">
+        <TextBlock Classes="section" Text="{s:T settings.look}"/>
+        <Grid ColumnDefinitions="*,220" MinHeight="40">
+          <TextBlock Text="{s:T settings.theme}" VerticalAlignment="Center"/>
+          <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Themes}" SelectedItem="{Binding Theme}" DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{s:T settings.theme}"/>
+        </Grid>
+        <Grid ColumnDefinitions="*,220" MinHeight="40">
+          <TextBlock Text="{s:T settings.language}" VerticalAlignment="Center"/>
+          <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Languages}" SelectedItem="{Binding Language}" DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{s:T settings.language}"/>
+        </Grid>
+        <CheckBox IsChecked="{Binding ReduceMotion}"><TextBlock Text="{s:T settings.motion}" TextWrapping="Wrap"/></CheckBox>
+        <CheckBox IsChecked="{Binding KeepInTray}"><TextBlock Text="{s:T settings.tray}" TextWrapping="Wrap"/></CheckBox>
+      </StackPanel>
+
+      <StackPanel Spacing="12" IsVisible="{Binding CanControl}">
+        <TextBlock Classes="section" Text="{s:T settings.safety}"/>
+        <Grid ColumnDefinitions="*,220" MinHeight="40" ColumnSpacing="16">
+          <TextBlock Text="{s:T settings.critical}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          <NumericUpDown Grid.Column="1" Value="{Binding Critical}" Minimum="{Binding LowestCritical}" Maximum="{Binding HighestCritical}"
+                         Increment="1" FormatString="0 °C" ClipValueToMinMax="True" AutomationProperties.Name="{s:T settings.critical}"/>
+        </Grid>
+        <TextBlock Classes="muted" Text="{s:T settings.critical.about}"/>
+      </StackPanel>
+
+      <StackPanel Spacing="12" IsVisible="{Binding CanControl}">
+        <TextBlock Classes="section" Text="{s:T settings.permission}"/>
+        <Button Content="{s:T settings.revoke}" Command="{Binding RevokeCommand}" IsVisible="{Binding CanRevoke}"/>
+        <Button Classes="primary" Content="{s:T settings.grant}" Command="{Binding GrantCommand}" IsVisible="{Binding CanGrant}"/>
+      </StackPanel>
+
+      <StackPanel Spacing="12">
+        <TextBlock Classes="section" Text="{s:T settings.backup}"/>
+        <WrapPanel ItemSpacing="8" LineSpacing="8">
+          <Button Content="{s:T settings.export}" Click="Export"/>
+          <Button Content="{s:T settings.import}" Click="Import"/>
+        </WrapPanel>
+      </StackPanel>
+
+      <StackPanel Spacing="4">
+        <TextBlock Classes="section" Text="{s:T settings.machine}" Margin="0,0,0,4"/>
+        <TextBlock Text="{Binding MachineName}" TextWrapping="Wrap"/>
+        <TextBlock Classes="soft" Text="{Binding SupportText}"/>
+      </StackPanel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

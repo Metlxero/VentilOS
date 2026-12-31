@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/VentilOS.App/VentilOS.App.csproj" />
     <Project Path="src/VentilOS.Core/VentilOS.Core.csproj" />
     <Project Path="src/VentilOS.Simulator/VentilOS.Simulator.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/VentilOS.App.Tests/VentilOS.App.Tests.csproj" />
     <Project Path="tests/VentilOS.Tests/VentilOS.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">

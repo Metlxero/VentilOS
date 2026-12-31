@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:VentilOS.App.ViewModels" xmlns:s="using:VentilOS.App.Services" xmlns:c="using:VentilOS.App.Controls"
+             x:Class="VentilOS.App.Views.ShellView" x:DataType="vm:ShellViewModel">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Padding="32,12" IsVisible="{Binding ShowNavigation}">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
+          <RadioButton Classes="nav" Content="{s:T nav.home}" IsChecked="{Binding IsHome}"/>
+          <RadioButton Classes="nav" Content="{s:T nav.details}" IsChecked="{Binding IsDetails}"/>
+          <RadioButton Classes="nav" Content="{s:T nav.settings}" IsChecked="{Binding IsSettings}"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Raised}" Padding="32,8" DataContext="{Binding Simulator}">
+      <WrapPanel ItemSpacing="16" LineSpacing="4">
+        <TextBlock Classes="muted" Text="{s:T sim.about}" VerticalAlignment="Center"/>
+        <ComboBox ItemsSource="{Binding Machines}" SelectedItem="{Binding Machine}" DisplayMemberBinding="{Binding Name}"
+                  FontSize="13" MinWidth="180" AutomationProperties.Name="{s:T sim.title}"/>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Classes="muted" Text="{s:T sim.load}" VerticalAlignment="Center"/>
+          <Slider Minimum="0" Maximum="100" Value="{Binding Load}" Width="120" VerticalAlignment="Center" AutomationProperties.Name="{s:T sim.load}"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Classes="muted" Text="{s:T sim.fault}" VerticalAlignment="Center"/>
+          <ComboBox ItemsSource="{Binding Faults}" SelectedItem="{Binding Fault}" DisplayMemberBinding="{Binding Name}"
+                    FontSize="13" MinWidth="180" AutomationProperties.Name="{s:T sim.fault}"/>
+        </StackPanel>
+      </WrapPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,0"
+            Padding="32,16" IsVisible="{Binding IsTrying}" AutomationProperties.LiveSetting="Polite">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Text="{Binding TrialTitle}" FontWeight="Medium" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding TrialTitle}"/>
+          <TextBlock Classes="muted number" Text="{Binding TrialBody}"/>
+        </StackPanel>
+        <Button Grid.Column="1" Content="{s:T trial.undo}" Command="{Binding UndoCommand}"/>
+        <Button Grid.Column="2" Classes="primary" Content="{s:T trial.keep}" Command="{Binding KeepCommand}"/>
+      </Grid>
+    </Border>
+
+    <ContentControl Content="{Binding Content}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+  </DockPanel>
+</UserControl>

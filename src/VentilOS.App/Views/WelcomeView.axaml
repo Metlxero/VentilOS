@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:VentilOS.App.ViewModels" xmlns:s="using:VentilOS.App.Services" xmlns:c="using:VentilOS.App.Controls"
+             x:Class="VentilOS.App.Views.WelcomeView" x:DataType="vm:WelcomeViewModel">
+  <ScrollViewer>
+    <Grid ColumnDefinitions="5*,6*" ColumnSpacing="48" MaxWidth="920" Margin="48,32" VerticalAlignment="Center">
+      <c:FanDial Speed="30" MaxWidth="340" Height="340" HorizontalAlignment="Stretch"/>
+      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="16">
+        <TextBlock Classes="title" Text="{s:T welcome.title}"/>
+        <TextBlock Classes="soft" Text="{Binding About}"/>
+        <TextBlock Classes="soft" Text="{s:T welcome.promise}" IsVisible="{Binding CanControl}"/>
+        <StackPanel Spacing="8" Margin="0,8,0,0" HorizontalAlignment="Left">
+          <Button Classes="primary" Content="{s:T welcome.allow}" Command="{Binding AllowCommand}" IsVisible="{Binding CanControl}"
+                  Padding="20,12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+          <Button Content="{s:T welcome.look}" Command="{Binding LookCommand}" IsVisible="{Binding CanControl}"
+                  Padding="20,12" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+          <Button Classes="primary" Content="{s:T welcome.start}" Command="{Binding LookCommand}" IsVisible="{Binding CannotControl}" Padding="20,12"/>
+        </StackPanel>
+        <StackPanel Margin="0,16,0,0">
+          <TextBlock Classes="muted" Text="{Binding Machine}"/>
+          <TextBlock Classes="muted" Text="{Binding SupportText}"/>
+        </StackPanel>
+      </StackPanel>
+    </Grid>
+  </ScrollViewer>
+</UserControl>

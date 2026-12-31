@@ -127,6 +127,27 @@ public sealed class FanEngine : IDisposable
         }
     }
 
+    /// <summary>Deshace ahora un cambio sin confirmar, sin esperar a que venza.</summary>
+    public CommandResult Discard(string fanId)
+    {
+        lock (_gate)
+        {
+            if (!_fans.TryGetValue(fanId, out var fan)) return CommandResult.UnknownFan;
+            RevertPending(fan);
+            return CommandResult.Accepted;
+        }
+    }
+
+    /// <summary>Último ajuste confirmado. Un cambio en prueba no cuenta.</summary>
+    public FanSetting ConfirmedSetting(string fanId)
+    {
+        lock (_gate)
+        {
+            var fan = _fans[fanId];
+            return fan.Confirmed ?? fan.Setting;
+        }
+    }
+
     /// <summary>Aplica un perfil ya guardado a los ventiladores habilitados. Es todo o nada.</summary>
     public CommandResult ApplyProfile(FanProfile profile)
     {

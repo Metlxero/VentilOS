@@ -1,0 +1,186 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:VentilOS.App.ViewModels"
+             xmlns:v="using:VentilOS.App.Views"
+             xmlns:c="using:VentilOS.App.Controls"
+             x:Class="VentilOS.App.App">
+  <Application.Resources>
+    <ResourceDictionary>
+      <FontFamily x:Key="AppFont">avares://VentilOS.App/Assets/Fonts#Figtree</FontFamily>
+      <!-- El énfasis de aquí es solo de reserva: Palette lo sustituye por el color del sistema. -->
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="Page" Color="#F5F5F5"/>
+          <SolidColorBrush x:Key="Card" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="Raised" Color="#EBEBEB"/>
+          <SolidColorBrush x:Key="Hairline" Color="#14000000"/>
+          <SolidColorBrush x:Key="Text" Color="#1B1B1B"/>
+          <SolidColorBrush x:Key="TextSoft" Color="#525252"/>
+          <SolidColorBrush x:Key="TextMuted" Color="#666666"/>
+          <SolidColorBrush x:Key="Accent" Color="#0067C0"/>
+          <SolidColorBrush x:Key="AccentHover" Color="#00549D"/>
+          <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="KeyFace" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="KeyHover" Color="#FAFAFA"/>
+          <SolidColorBrush x:Key="KeySide" Color="#C8C8C8"/>
+          <SolidColorBrush x:Key="ButtonEdge" Color="#C8C8C8"/>
+          <SolidColorBrush x:Key="Warm" Color="#935306"/>
+          <SolidColorBrush x:Key="Hot" Color="#B3261E"/>
+          <SolidColorBrush x:Key="HotSurface" Color="#FBECEA"/>
+          <SolidColorBrush x:Key="WarmSurface" Color="#FAF1E3"/>
+          <SolidColorBrush x:Key="DialWell" Color="#E2E2E2"/>
+          <SolidColorBrush x:Key="DialBlade" Color="#3888CE"/>
+          <SolidColorBrush x:Key="DialShade" Color="#0067C0"/>
+          <SolidColorBrush x:Key="DialWire" Color="#B0FFFFFF"/>
+          <SolidColorBrush x:Key="DialRim" Color="#004D90"/>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="Page" Color="#161616"/>
+          <SolidColorBrush x:Key="Card" Color="#1E1E1E"/>
+          <SolidColorBrush x:Key="Raised" Color="#2A2A2A"/>
+          <SolidColorBrush x:Key="Hairline" Color="#1AFFFFFF"/>
+          <SolidColorBrush x:Key="Text" Color="#EFEFEF"/>
+          <SolidColorBrush x:Key="TextSoft" Color="#B8B8B8"/>
+          <SolidColorBrush x:Key="TextMuted" Color="#9A9A9A"/>
+          <SolidColorBrush x:Key="Accent" Color="#4CA8F0"/>
+          <SolidColorBrush x:Key="AccentHover" Color="#6CB8F3"/>
+          <SolidColorBrush x:Key="OnAccent" Color="#141414"/>
+          <SolidColorBrush x:Key="KeyFace" Color="#353535"/>
+          <SolidColorBrush x:Key="KeyHover" Color="#3F3F3F"/>
+          <SolidColorBrush x:Key="KeySide" Color="#0D0D0D"/>
+          <SolidColorBrush x:Key="ButtonEdge" Color="#4A4A4A"/>
+          <SolidColorBrush x:Key="Warm" Color="#E3A857"/>
+          <SolidColorBrush x:Key="Hot" Color="#F0857C"/>
+          <SolidColorBrush x:Key="HotSurface" Color="#3A2220"/>
+          <SolidColorBrush x:Key="WarmSurface" Color="#33291B"/>
+          <SolidColorBrush x:Key="DialWell" Color="#262626"/>
+          <SolidColorBrush x:Key="DialBlade" Color="#3E8AC5"/>
+          <SolidColorBrush x:Key="DialShade" Color="#2F6895"/>
+          <SolidColorBrush x:Key="DialWire" Color="#59D0D0D0"/>
+          <SolidColorBrush x:Key="DialRim" Color="#265478"/>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.DataTemplates>
+    <DataTemplate DataType="vm:WelcomeViewModel"><v:WelcomeView/></DataTemplate>
+    <DataTemplate DataType="vm:HomeViewModel"><v:HomeView/></DataTemplate>
+    <DataTemplate DataType="vm:DetailsViewModel"><v:DetailsView/></DataTemplate>
+    <DataTemplate DataType="vm:SettingsViewModel"><v:SettingsView/></DataTemplate>
+  </Application.DataTemplates>
+
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#0067C0"/>
+        <ColorPaletteResources x:Key="Dark" Accent="#4CA8F0"/>
+      </FluentTheme.Palettes>
+    </FluentTheme>
+
+    <Style Selector="Window">
+      <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="Background" Value="{DynamicResource Page}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+    </Style>
+
+    <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="32"/><Setter Property="LineHeight" Value="38"/><Setter Property="FontWeight" Value="Medium"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style Selector="TextBlock.section"><Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="Medium"/></Style>
+    <Style Selector="TextBlock.soft"><Setter Property="Foreground" Value="{DynamicResource TextSoft}"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="LineHeight" Value="22"/></Style>
+    <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource TextMuted}"/><Setter Property="FontSize" Value="13"/><Setter Property="LineHeight" Value="20"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <Style Selector="TextBlock.number"><Setter Property="FontFeatures" Value="tnum"/></Style>
+
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{DynamicResource Card}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Hairline}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="24"/>
+    </Style>
+
+    <Style Selector="Button">
+      <Setter Property="Background" Value="{DynamicResource Card}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource ButtonEdge}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="10"/>
+      <Setter Property="Padding" Value="16,10"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+      <Setter Property="RenderTransform" Value="none"/>
+      <Setter Property="Transitions">
+        <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.14" Easing="CubicEaseOut"/></Transitions>
+      </Setter>
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter, Button:pressed /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Raised}"/><Setter Property="Foreground" Value="{DynamicResource Text}"/><Setter Property="BorderBrush" Value="{DynamicResource ButtonEdge}"/></Style>
+    <Style Selector="Button:disabled /template/ ContentPresenter"><Setter Property="Opacity" Value="0.5"/></Style>
+    <Style Selector="ComboBox"><Setter Property="CornerRadius" Value="8"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+    <Style Selector="TextBox"><Setter Property="CornerRadius" Value="8"/></Style>
+    <Style Selector="NumericUpDown"><Setter Property="CornerRadius" Value="8"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+    <Style Selector="WrapPanel > StackPanel"><Setter Property="VerticalAlignment" Value="Center"/></Style>
+    <Style Selector="Button:pressed"><Setter Property="RenderTransform" Value="scale(0.97)"/></Style>
+    <Style Selector="Button.primary /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource OnAccent}"/><Setter Property="BorderBrush" Value="Transparent"/></Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter, Button.primary:pressed /template/ ContentPresenter"><Setter Property="Background" Value="{DynamicResource AccentHover}"/><Setter Property="Foreground" Value="{DynamicResource OnAccent}"/><Setter Property="BorderBrush" Value="Transparent"/></Style>
+
+    <!-- Navegación -->
+    <Style Selector="RadioButton.nav">
+      <Setter Property="GroupName" Value="nav"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextSoft}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Face" Background="Transparent" CornerRadius="8" Padding="14,8">
+            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontWeight="Medium"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="RadioButton.nav:pointerover"><Setter Property="Foreground" Value="{DynamicResource Text}"/></Style>
+    <Style Selector="RadioButton.nav:checked"><Setter Property="Foreground" Value="{DynamicResource Text}"/></Style>
+    <Style Selector="RadioButton.nav:checked /template/ Border#Face"><Setter Property="Background" Value="{DynamicResource Raised}"/></Style>
+
+    <!-- Teclas de ventilador: la elegida queda hundida -->
+    <Style Selector="RadioButton.key">
+      <Setter Property="Foreground" Value="{DynamicResource Text}"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel Height="64">
+            <Border Name="Side" Background="{DynamicResource KeySide}" CornerRadius="8" Margin="0,6,0,0"/>
+            <Border Name="Face" Background="{DynamicResource KeyFace}" CornerRadius="8" Margin="0,0,0,6"
+                    BorderBrush="{DynamicResource Hairline}" BorderThickness="1" RenderTransform="translateY(0px)">
+              <Border.Transitions>
+                <Transitions>
+                  <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" Easing="CubicEaseOut"/>
+                  <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                </Transitions>
+              </Border.Transitions>
+              <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" FontWeight="Medium"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0"/>
+            </Border>
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="RadioButton.key:pointerover /template/ Border#Face"><Setter Property="Background" Value="{DynamicResource KeyHover}"/></Style>
+    <Style Selector="RadioButton.key:pressed /template/ Border#Face"><Setter Property="RenderTransform" Value="translateY(4px)"/></Style>
+    <Style Selector="RadioButton.key:checked"><Setter Property="Foreground" Value="{DynamicResource OnAccent}"/></Style>
+    <Style Selector="RadioButton.key:checked /template/ Border#Face"><Setter Property="Background" Value="{DynamicResource Accent}"/><Setter Property="RenderTransform" Value="translateY(4px)"/></Style>
+
+    <Style Selector="c|FanDial">
+      <Setter Property="Blade" Value="{DynamicResource DialBlade}"/>
+      <Setter Property="BladeShade" Value="{DynamicResource DialShade}"/>
+      <Setter Property="Well" Value="{DynamicResource DialWell}"/>
+      <Setter Property="Wire" Value="{DynamicResource DialWire}"/>
+      <Setter Property="Rim" Value="{DynamicResource DialRim}"/>
+    </Style>
+    <Style Selector="c|CurveEditor">
+      <Setter Property="Line" Value="{DynamicResource Accent}"/>
+      <Setter Property="Grid" Value="{DynamicResource Hairline}"/>
+      <Setter Property="Label" Value="{DynamicResource TextMuted}"/>
+      <Setter Property="Surface" Value="{DynamicResource Card}"/>
+    </Style>
+  </Application.Styles>
+</Application>
