@@ -55,6 +55,7 @@ jobs:
 
       - name: Instalar, usar y quitar en este Windows
         shell: pwsh
+        timeout-minutes: 10
         run: tools/paquete/probar.ps1
 
       - uses: actions/upload-artifact@v7

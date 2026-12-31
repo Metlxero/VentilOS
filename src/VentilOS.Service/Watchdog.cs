@@ -20,7 +20,7 @@ public static class Watchdog
     {
         var usual = silence ?? Silence;
         var limit = usual;
-        var line = Task.Run(input.ReadLine);
+        var line = Read(input);
         while (true)
         {
             // Dos esperas: al despertar el equipo, la primera vence antes de que el servicio pueda hablar.
@@ -30,7 +30,7 @@ public static class Watchdog
                 if (line.Result is { } text)
                 {
                     limit = text == Busy ? LongSilence : usual;
-                    line = Task.Run(input.ReadLine);
+                    line = Read(input);
                     continue;
                 }
             }
@@ -40,6 +40,10 @@ public static class Watchdog
             return 1;
         }
     }
+
+    /// <summary>En un hilo propio: con el equipo muy cargado, los hilos compartidos tardan y parecería silencio.</summary>
+    private static Task<string?> Read(TextReader input) =>
+        Task.Factory.StartNew(input.ReadLine, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
     public static void Stop(int servicePid)
     {

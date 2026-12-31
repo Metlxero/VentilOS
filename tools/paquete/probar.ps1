@@ -9,7 +9,10 @@ function Check($condition, $what) {
 
 function Install {
   $setup = Get-Item artifacts\*-instalador.exe
-  $process = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=startup', "/LOG=$env:RUNNER_TEMP\instalar.log" -Wait -PassThru
+  $process = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=startup', "/LOG=$env:RUNNER_TEMP\instalar.log" -PassThru
+  # Sin -Wait: esperaría también a VentilOS, que el instalador deja abierto.
+  $null = $process.Handle
+  if (-not $process.WaitForExit(180000)) { Get-Content "$env:RUNNER_TEMP\instalar.log" -Tail 60; throw 'El instalador no terminó en 3 minutos' }
   if ($process.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\instalar.log" -Tail 60 }
   Check ($process.ExitCode -eq 0) 'el instalador termina'
 }
@@ -35,10 +38,11 @@ try {
   $rights = (Get-Acl $app).Access | Where-Object { $_.IdentityReference -match 'Users|Everyone|Authenticated' -and $_.FileSystemRights -match 'Write|Modify|FullControl' }
   Check (-not $rights) 'la carpeta está protegida'
 
-  $window = Start-Process "$app\VentilOS.App.exe" -PassThru
+  # La abre el propio instalador al terminar.
   Start-Sleep 12
-  $window.Refresh()
-  Check (-not $window.HasExited) 'la aplicación sigue abierta'
+  $window = Get-Process VentilOS.App -ErrorAction SilentlyContinue | Select-Object -First 1
+  Check ($null -ne $window) 'el instalador abre la aplicación y sigue abierta'
+  $null = $window.Handle
   Check ($window.Responding -and $window.MainWindowTitle -eq 'VentilOS') 'la ventana se muestra y responde'
   $service = Get-Process VentilOS.Service | Sort-Object StartTime | Select-Object -First 1
   $cpu = $service.CPU; Start-Sleep 20; $service.Refresh()

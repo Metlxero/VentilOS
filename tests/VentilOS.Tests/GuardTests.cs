@@ -113,7 +113,9 @@ public class GuardTests
     {
         var lines = new BlockingLines();
         var steps = new List<string>();
-        var running = Task.Run(() => Watchdog.Run(new Input(lines), () => steps.Add("cerrar"), () => steps.Add("recuperar"), TimeSpan.FromMilliseconds(150)));
+        // Margen amplio: en una máquina cargada las pausas de abajo duran mucho más de lo pedido.
+        var running = Task.Factory.StartNew(() => Watchdog.Run(new Input(lines), () => steps.Add("cerrar"), () => steps.Add("recuperar"), TimeSpan.FromSeconds(1)),
+            CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
         for (var i = 0; i < 10; i++)
         {
             lines.Add("bien");
@@ -122,7 +124,7 @@ public class GuardTests
 
         Assert.False(running.IsCompleted);
         if (last != "silencio") lines.Add(last);
-        Assert.Equal(expected, await running.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(expected, await running.WaitAsync(TimeSpan.FromSeconds(15)));
         Assert.Equal(recovers ? ["cerrar", "recuperar"] : [], steps);
     }
 
