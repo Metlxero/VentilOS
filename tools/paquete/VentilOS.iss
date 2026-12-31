@@ -72,6 +72,16 @@ es.ReadOnly=Este modelo todavía no está en la lista de equipos compatibles. Po
 en.ReadOnly=This model is not on the list of supported computers yet. You will be able to see its temperatures, but not change the fan speed.
 es.Unknown=No se pudo reconocer el modelo. Al abrir VentilOS se intentará otra vez.
 en.Unknown=The model could not be recognized. VentilOS will try again when you open it.
+es.Already=VentilOS ya está instalado
+en.Already=VentilOS is already installed
+es.AlreadySub=Tienes la versión %1. Este instalador trae la %2.
+en.AlreadySub=You have version %1. This installer has %2.
+es.AlreadyAsk=En los dos casos se cierra VentilOS y se reemplazan todos sus archivos. ¿Qué quieres hacer?
+en.AlreadyAsk=Either way, VentilOS is closed and all its files are replaced. What do you want to do?
+es.Replace=Reemplazarlo y conservar mis ajustes (recomendado)
+en.Replace=Replace it and keep my settings (recommended)
+es.Clean=Reinstalar desde cero: borra mis ajustes y los permisos de los ventiladores
+en.Clean=Reinstall from scratch: deletes my settings and fan permissions
 es.StatusPawn=Instalando PawnIO. Puede tardar un par de minutos.
 en.StatusPawn=Installing PawnIO. This can take a couple of minutes.
 es.StatusService=Activando VentilOS…
@@ -91,6 +101,9 @@ Name: "startup"; Description: "{cm:Startup}"
 [InstallDelete]
 ; Restos de otra version. Los datos estan en la carpeta Datos y no se tocan.
 Type: files; Name: "{app}\*.dll"
+Type: files; Name: "{app}\*.json"
+Type: files; Name: "{app}\VentilOS.*.exe"
+Type: files; Name: "{app}\ventilos.exe"
 Type: filesandordirs; Name: "{app}\Servicio"
 
 [Files]
@@ -148,6 +161,7 @@ const
 
 var
   Found: TOutputMsgWizardPage;
+  AlreadyPage: TInputOptionWizardPage;
   PawnPage: TDownloadWizardPage;
   ServiceOk, PawnReady, PawnFailed, PawnRestart: Boolean;
 
@@ -312,8 +326,32 @@ begin
   Result := PawnRestart;
 end;
 
+function InstalledVersion: String;
+begin
+  if not RegQueryStringValue(HKLM64, 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{6E0B2C53-9B0F-4C57-8F0E-5A7C5B1D2E41}_is1', 'DisplayVersion', Result) then
+    Result := '';
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = AlreadyPage.ID) and (InstalledVersion = '');
+end;
+
+{ Solo si se pidio empezar de cero. Los ventiladores ya volvieron a automatico al cerrar la version anterior. }
+procedure DeleteSettings;
+begin
+  if AlreadyPage.SelectedValueIndex <> 1 then exit;
+  Log('Se borran los ajustes');
+  DelTree(ExpandConstant('{app}\Datos'), True, True, True);
+  DelTree(ExpandConstant('{userappdata}\VentilOS'), True, True, True);
+end;
+
 procedure InitializeWizard;
 begin
+  AlreadyPage := CreateInputOptionPage(wpWelcome, CustomMessage('Already'), FmtMessage(CustomMessage('AlreadySub'), [InstalledVersion, '{#Version}']), CustomMessage('AlreadyAsk'), True, False);
+  AlreadyPage.Add(CustomMessage('Replace'));
+  AlreadyPage.Add(CustomMessage('Clean'));
+  AlreadyPage.SelectedValueIndex := StrToIntDef(ExpandConstant('{param:LIMPIO|0}'), 0);
   PawnPage := CreateDownloadPage(SetupMessage(msgWizardPreparing), SetupMessage(msgPreparingDesc), nil);
   Found := CreateOutputMsgPage(wpInfoAfter, CustomMessage('Found'), CustomMessage('FoundSub'), CustomMessage('Unknown'));
 end;
@@ -346,6 +384,7 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssInstall then DeleteSettings;
   if CurStep = ssPostInstall then
   begin
     InstallPawn;

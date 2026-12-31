@@ -7,10 +7,11 @@ function Check($condition, $what) {
   Write-Host "Bien: $what"
 }
 
-function Install([switch]$Pawn) {
+function Install([switch]$Pawn, [switch]$Clean) {
   $setup = Get-Item artifacts\*-instalador.exe
   $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=startup,pawnio', "/LOG=$env:RUNNER_TEMP\instalar.log")
   if ($Pawn) { $arguments += '/PAWNIO=1' }
+  if ($Clean) { $arguments += '/LIMPIO=1' }
   $process = Start-Process $setup -ArgumentList $arguments -PassThru
   # Sin -Wait: esperaría también a VentilOS, que el instalador deja abierto.
   $null = $process.Handle
@@ -69,15 +70,23 @@ try {
   Start-Sleep 4
   Check (-not $stuck.HasExited) 'hay una copia ocupando los archivos'
   (Get-Item "$app\LICENSE.txt").LastWriteTime = '2001-01-01'
+  $marks = "$app\Datos\marca.txt", "$env:APPDATA\VentilOS\marca.txt"
+  $marks | ForEach-Object { $null = New-Item $_ -Force }
+  $null = New-Item "$app\Vieja.dll"
   Install
   Get-Content "$env:RUNNER_TEMP\instalar.log" | Where-Object { $_ -match 'Paso:|Resultado:|Siguen' }
   $stuck.Refresh()
   Check ($stuck.HasExited) 'el instalador cierra la copia colgada'
-  Check ((Get-Item "$app\LICENSE.txt").LastWriteTime.Year -gt 2001) 'los archivos se reemplazan'
+  Check ((Get-Item "$app\LICENSE.txt").LastWriteTime.Year -gt 2001 -and -not (Test-Path "$app\Vieja.dll")) 'los archivos se reemplazan todos'
+  Check (-not ($marks | Where-Object { -not (Test-Path $_) })) 'reemplazar conserva los ajustes'
   Check ((Get-CimInstance Win32_Service -Filter "Name='VentilOS'").StartMode -eq 'Auto') 'el servicio vuelve a arrancar con Windows'
   $window.Refresh()
   Check ($window.HasExited) 'la actualización cierra la aplicación'
   Check ((Get-Service VentilOS).Status -eq 'Running') 'el servicio sigue tras actualizar'
+
+  Install -Clean
+  Check (-not ($marks | Where-Object { Test-Path $_ })) 'reinstalar desde cero borra los ajustes'
+  Check ((Get-Service VentilOS).Status -eq 'Running') 'el servicio sigue tras reinstalar desde cero'
 
   # Justo después de instalar: la aplicación todavía está arrancando y aun así debe cerrarse.
   $process = Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait -PassThru

@@ -19,7 +19,7 @@ El programa reconoce la marca y el modelo al instalarse y dice qué se puede hac
 - **PC de escritorio:** depende del chip de la placa.
 - **Las demás:** temperaturas y RPM, sin control.
 
-Para leer el procesador y controlar ventiladores hace falta [PawnIO](https://pawnio.eu). El instalador ofrece descargarlo de su página oficial e instalarlo en el mismo paso; puedes desmarcarlo. Al quitar VentilOS se conserva, porque otros programas pueden usarlo: se desinstala aparte, en las aplicaciones de Windows.
+Para leer el procesador y controlar ventiladores hace falta [PawnIO](https://pawnio.eu). El instalador ofrece descargarlo de su página oficial e instalarlo en el mismo paso; puedes desmarcarlo. Si VentilOS ya está instalado, te deja reemplazarlo y conservar tus ajustes, o reinstalarlo desde cero. Al quitar VentilOS se conserva, porque otros programas pueden usarlo: se desinstala aparte, en las aplicaciones de Windows.
 
 ## Qué protege tu computadora
 
