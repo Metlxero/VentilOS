@@ -30,9 +30,12 @@ public sealed partial class HomeView : UserControl
 {
     public HomeView() => AvaloniaXamlLoader.Load(this);
 
-    private async void OpenDriverPage(object? sender, RoutedEventArgs e)
+    private void OpenDriverPage(object? sender, RoutedEventArgs e) => Open(HomeViewModel.DriverPage);
+    private void OpenPowerSettings(object? sender, RoutedEventArgs e) => Open(HomeViewModel.PowerSettings);
+
+    private async void Open(string address)
     {
-        if (TopLevel.GetTopLevel(this) is { } top) await top.Launcher.LaunchUriAsync(new Uri(HomeViewModel.DriverPage));
+        if (TopLevel.GetTopLevel(this) is { } top) await top.Launcher.LaunchUriAsync(new Uri(address));
     }
 }
 

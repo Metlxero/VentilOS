@@ -19,6 +19,8 @@ public static class ServiceSetup
     private static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AppInfo.Name);
     private static string Target => Path.Combine(Root, "Servicio");
 
+    public static string CatalogPath => Path.Combine(Root, "Datos", Core.Laptops.LaptopCatalog.FileName);
+
     /// <summary>Junto al servicio, donde solo un administrador puede escribir: decide sobre los ventiladores.</summary>
     public static string PlanPath => Path.Combine(Root, "Datos", "plan.json");
 

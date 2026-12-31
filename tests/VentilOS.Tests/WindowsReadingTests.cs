@@ -60,14 +60,14 @@ public class WindowsReadingTests
 
     /// <summary>Solo una clase puede llamar a los métodos que cambian una velocidad.</summary>
     [Theory]
-    [InlineData("VentilOS.Windows.dll", new[] { "BoardFans" })]
+    [InlineData("VentilOS.Windows.dll", new[] { "BoardFans", "EcBus" })]
     [InlineData("VentilOS.Service.dll", new string[0])]
     public void Only_one_class_can_change_a_fan(string file, string[] expected)
     {
         using var image = new PEReader(File.OpenRead(Path.Combine(AppContext.BaseDirectory, file)));
         var metadata = image.GetMetadataReader();
         var forbidden = metadata.MemberReferences
-            .Where(h => metadata.GetString(metadata.GetMemberReference(h).Name) is "SetSoftware" or "SetDefault")
+            .Where(h => metadata.GetString(metadata.GetMemberReference(h).Name) is "SetSoftware" or "SetDefault" or "WritePort")
             .Select(h => MetadataTokens.GetToken(h)).ToArray();
         Assert.Equal(expected.Length > 0, forbidden.Length > 0);
         var callers = new SortedSet<string>();

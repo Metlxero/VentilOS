@@ -105,6 +105,7 @@
           <TextBlock Classes="section" Text="{Binding ReadOnlyTitle}"/>
           <TextBlock Classes="soft" Text="{Binding SupportText}"/>
           <TextBlock Classes="soft" Text="{s:T home.tip}"/>
+          <Button Content="{s:T home.power.button}" Click="OpenPowerSettings" IsVisible="{Binding IsWindows}" Margin="0,8,0,0"/>
         </StackPanel>
       </Border>
 

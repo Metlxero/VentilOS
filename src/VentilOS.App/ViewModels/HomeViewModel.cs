@@ -63,7 +63,7 @@ public sealed partial class FanTest(ControlService service, FanDescriptor fan) :
         service.Identify(fan.Id);
     }
 
-    [RelayCommand] private void Yes() => service.SetSetup(fan.Id, s => s with { IsTested = true });
+    [RelayCommand] private void Yes() => service.MarkTested(fan.Id);
 
     /// <summary>No se sabe qué mueve ese mando: se deja en automático.</summary>
     [RelayCommand] private void No() => service.SetPermission(fan.Id, false);
@@ -101,6 +101,7 @@ public sealed partial class FanTest(ControlService service, FanDescriptor fan) :
 public sealed partial class HomeViewModel : ObservableObject
 {
     public const string DriverPage = "https://pawnio.eu/";
+    public const string PowerSettings = "ms-settings:powersleep";
 
     // Solo para dibujar el giro cuando el equipo no informa porcentaje. No se muestra como dato.
     private const double TypicalTopRpm = 4500;
@@ -157,6 +158,7 @@ public sealed partial class HomeViewModel : ObservableObject
     public bool ShowPermission => _service is { CanControl: true, HasPermission: false };
     public bool ShowReadOnly => !_service.CanControl && _service.Link == FeedStatus.Connected;
 
+    public bool IsWindows => _service.Setup is not null;
     public bool ShowActivate => _service.Link is FeedStatus.Unavailable or FeedStatus.Incompatible;
     public bool ShowDriver => _service.NeedsDriver;
     public string ActivateTitle => Texts.Get(_service.Link == FeedStatus.Incompatible ? "home.update.title" : "home.activate.title");

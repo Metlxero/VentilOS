@@ -1,6 +1,5 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
-  <PropertyGroup>
-  </PropertyGroup>
-
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <EmbeddedResource Include="Laptops\laptops.json" LogicalName="laptops.json" Condition="Exists('Laptops\laptops.json')" />
+  </ItemGroup>
 </Project>

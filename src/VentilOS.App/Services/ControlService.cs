@@ -181,6 +181,16 @@ public sealed class ControlService : IDisposable
 
     public void StopRun(string fanId) => Send(new StopRun(fanId));
 
+    /// <summary>En una laptop el chip los mueve juntos: la prueba de uno vale para todos.</summary>
+    public void MarkTested(string fanId)
+    {
+        var setups = Plan.Setups.ToDictionary();
+        foreach (var id in Method is null ? [fanId] : Config.ControlledFans)
+            setups[id] = (setups.GetValueOrDefault(id) ?? new FanSetup()) with { IsTested = true };
+        SendPlan(Config.ControlledFans, Config.ActiveProfileId, setups);
+        Restructured?.Invoke();
+    }
+
     public void SetSetup(string fanId, Func<FanSetup, FanSetup> change)
     {
         var setups = Plan.Setups.ToDictionary();

@@ -108,8 +108,9 @@ public static class Texts
         ["home.permission.body"] = ("Da permiso para elegir tú la velocidad.", "Give permission to choose the speed yourself."),
         ["home.permission.button"] = ("Permitir", "Allow"),
         ["home.tip"] = (
-            "Para que haga menos ruido, cierra los programas que no uses y deja libres las rejillas de aire.",
-            "To make it quieter, close programs you don't use and keep the air vents clear."),
+            "Para que haga menos ruido, cierra los programas que no uses, deja libres las rejillas de aire y elige el modo de energía más eficiente de Windows.",
+            "To make it quieter, close programs you don't use, keep the air vents clear and choose the most efficient power mode in Windows."),
+        ["home.power.button"] = ("Abrir la energía de Windows", "Open Windows power settings"),
 
         ["key.automatic"] = ("Automático", "Automatic"),
         ["key.silent"] = ("Silencio", "Quiet"),
