@@ -219,9 +219,23 @@ Aprobadas con el plan.
 | Herramienta que falta en tu Mac | Instalar el SDK de .NET 10 con Homebrew |
 | Commits | Repositorio Git local, sin publicar |
 
+## Estado de las fases 5 a 8
+
+Hechas con el simulador y con pruebas automáticas. **Sin probar en hardware real.**
+
+- **Fase 5:** control en PC y tarjetas gráficas, un proceso que vigila al servicio y una prueba de cada ventilador antes de poder bajarlo.
+- **Fase 6:** 315 perfiles de NBFC-Linux convertidos. Se pueden usar 244; el resto queda en solo lectura porque no indica cómo devolver el control o parece copiado de otro modelo. Doce más quedaron fuera porque necesitan métodos ACPI o Lua.
+- **Fase 7:** instalador que reconoce el modelo, desinstalador, avisos de versión nueva y catálogo con firma.
+- **Fase 8:** cambios automáticos, historial, CSV, prueba de calor, indicios de mantenimiento, avisos, atajos, ventana flotante, consola y complementos.
+
+Diferencias con el plan:
+
+- Los métodos propios de Dell y ThinkPad no están incluidos: no se pudieron verificar. Esos equipos usan el catálogo si su modelo aparece.
+- PawnIO no publica una licencia que permita redistribuir su instalador. El programa guía a su página oficial.
+
 ## Sin verificar todavía
 
 - Modelo exacto de tu HP y si su perfil funciona.
-- Si se puede redistribuir el instalador de PawnIO.
+- Control de cualquier ventilador real, en PC o en laptop.
 - Métodos WMI de cada fabricante y qué modelos cubren.
 - Consumo de CPU y RAM del programa: se medirá en tu HP.

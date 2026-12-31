@@ -21,6 +21,70 @@
         <CheckBox IsChecked="{Binding StartsWithWindows}" IsVisible="{Binding IsWindows}"><TextBlock Text="{s:T settings.start}" TextWrapping="Wrap"/></CheckBox>
       </StackPanel>
 
+      <StackPanel Spacing="12">
+        <TextBlock Classes="section" Text="{s:T settings.notices}"/>
+        <Grid ColumnDefinitions="*,220" MinHeight="40" ColumnSpacing="16">
+          <CheckBox IsChecked="{Binding UseAlert}"><TextBlock Text="{s:T settings.alert}" TextWrapping="Wrap"/></CheckBox>
+          <NumericUpDown Grid.Column="1" Value="{Binding Alert}" Minimum="60" Maximum="100" Increment="1" FormatString="0 °C" ClipValueToMinMax="True" IsEnabled="{Binding UseAlert}"
+                         AutomationProperties.Name="{s:T settings.alert}"/>
+        </Grid>
+        <CheckBox IsChecked="{Binding ShowOverlay}"><TextBlock Text="{s:T settings.overlay}" TextWrapping="Wrap"/></CheckBox>
+        <StackPanel Spacing="4" IsVisible="{Binding IsWindows}">
+          <CheckBox IsChecked="{Binding UseHotkeys}"><TextBlock Text="{s:T settings.hotkeys}" TextWrapping="Wrap"/></CheckBox>
+          <TextBlock Classes="muted" Text="{s:T settings.hotkeys.about}"/>
+        </StackPanel>
+      </StackPanel>
+
+      <StackPanel Spacing="12" DataContext="{Binding Automation}" x:DataType="vm:AutomationViewModel" IsVisible="{Binding CanUse}">
+        <TextBlock Classes="section" Text="{s:T rule.title}"/>
+        <TextBlock Classes="soft" Text="{s:T rule.about}"/>
+        <ItemsControl x:Name="RuleList" ItemsSource="{Binding Rules}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:RuleRow">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,0,0,8">
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" Content="{s:T rule.remove}" CommandParameter="{Binding Id}" Command="{Binding #RuleList.((vm:AutomationViewModel)DataContext).RemoveCommand}"/>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+              <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Kinds}" SelectedItem="{Binding Kind}" DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{s:T rule.when}"/>
+              <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Profiles}" SelectedItem="{Binding Profile}" DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{s:T rule.use}"/>
+            </Grid>
+            <AutoCompleteBox ItemsSource="{Binding OpenPrograms}" Text="{Binding Program}" PlaceholderText="{s:T rule.program.name}" FilterMode="Contains" MinimumPrefixLength="0"
+                             GotFocus="LookForPrograms" IsVisible="{Binding IsProgram}" AutomationProperties.Name="{s:T rule.program.name}"/>
+            <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="12" IsVisible="{Binding IsHours}">
+              <TextBlock Text="{s:T rule.from}" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding Hours}" SelectedItem="{Binding From}" DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{s:T rule.from}"/>
+              <TextBlock Grid.Column="2" Text="{s:T rule.to}" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="3" HorizontalAlignment="Stretch" ItemsSource="{Binding Hours}" SelectedItem="{Binding To}" DisplayMemberBinding="{Binding Name}" AutomationProperties.Name="{s:T rule.to}"/>
+            </Grid>
+            <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource Hot}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            <Button Content="{s:T rule.add}" Command="{Binding AddCommand}"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+
+      <StackPanel Spacing="12" DataContext="{Binding Automation}" x:DataType="vm:AutomationViewModel" IsVisible="{Binding HasPlugins}">
+        <TextBlock Classes="section" Text="{s:T plugins.title}"/>
+        <TextBlock Classes="soft" Text="{s:T plugins.about}"/>
+        <ItemsControl ItemsSource="{Binding Plugins}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:PluginRow">
+              <CheckBox IsChecked="{Binding IsAllowed}" AutomationProperties.Name="{Binding Name}">
+                <StackPanel>
+                  <TextBlock Text="{Binding Name}" TextWrapping="Wrap"/>
+                  <TextBlock Classes="muted" Text="{Binding Description}" TextWrapping="Wrap"/>
+                </StackPanel>
+              </CheckBox>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
       <StackPanel Spacing="12" IsVisible="{Binding CanControl}">
         <TextBlock Classes="section" Text="{s:T settings.safety}"/>
         <Grid ColumnDefinitions="*,220" MinHeight="40" ColumnSpacing="16">
@@ -49,7 +113,10 @@
         <TextBlock Classes="section" Text="{s:T settings.machine}" Margin="0,0,0,4"/>
         <TextBlock Text="{Binding MachineName}" TextWrapping="Wrap"/>
         <TextBlock Classes="soft" Text="{Binding SupportText}"/>
-        <Button Content="{s:T settings.report}" Click="SaveReport" IsVisible="{Binding HasReport}" Margin="0,8,0,0"/>
+        <WrapPanel ItemSpacing="8" LineSpacing="8" IsVisible="{Binding HasReport}" Margin="0,8,0,0">
+          <Button Content="{s:T settings.report}" Click="SaveReport"/>
+          <Button Content="{s:T settings.share}" Click="ShareReport"/>
+        </WrapPanel>
         <TextBlock Classes="muted" Text="{s:T settings.report.about}" IsVisible="{Binding HasReport}"/>
       </StackPanel>
 

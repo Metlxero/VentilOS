@@ -27,10 +27,16 @@ public sealed class App : Application
     public static string ConfigPath { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppInfo.Name, "config.json");
 
+    private static readonly string[] QuickProfiles =
+        [ControlService.AutomaticId, BuiltInProfiles.SilentId, BuiltInProfiles.BalancedId, BuiltInProfiles.GamingId, BuiltInProfiles.MaximumId];
+
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
 
     private ControlService _service = null!;
     private MainWindow _window = null!;
+    private Companion _companion = null!;
+    private OverlayWindow? _overlay;
+    private IDisposable? _hotkeys;
     // macOS no admite sustituir el menú de la bandeja: se conserva el mismo y se cambia su contenido.
     private readonly NativeMenu _menu = new();
     private TrayIcon? _tray;
@@ -60,6 +66,9 @@ public sealed class App : Application
                 platform.ColorValuesChanged += (_, colors) => UseAccent(colors.AccentColor1);
             }
 
+            _companion = new Companion(_service, Path.GetDirectoryName(ConfigPath)!, onScreen: action => Dispatcher.UIThread.Post(action));
+            _companion.Hot += t => new NoticeWindow(Texts.Get("notice.hot.title"), Texts.Format("notice.hot.body", Wording.Temperature(t))).Show();
+            _service.Updated += UpdateExtras;
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             _window = new MainWindow();
             ShowShell(Section.Home);
@@ -76,7 +85,12 @@ public sealed class App : Application
                 Quit(desktop);
             };
             // Pase lo que pase al salir, los ventiladores vuelven a automático.
-            desktop.Exit += (_, _) => _service.Dispose();
+            desktop.Exit += (_, _) =>
+            {
+                _hotkeys?.Dispose();
+                _companion.Dispose();
+                _service.Dispose();
+            };
             if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
                 activatable.Activated += (_, e) =>
                 {
@@ -111,7 +125,7 @@ public sealed class App : Application
         (_window.DataContext as ShellViewModel)?.Dispose();
         _window.DataContext = null;
         _window.Content = new ShellView();
-        _window.DataContext = new ShellViewModel(_service, ChangeLanguage, UseTheme, page) { Update = _update };
+        _window.DataContext = new ShellViewModel(_service, ChangeLanguage, UseTheme, _companion, page) { Update = _update };
     }
 
     private async Task LookForUpdates()
@@ -148,6 +162,32 @@ public sealed class App : Application
         UpdateTray();
     }
 
+    /// <summary>La ventana flotante y los atajos siguen lo que diga Ajustes.</summary>
+    private void UpdateExtras()
+    {
+        if (_quitting) return;
+        if (_service.Config.ShowOverlay && _overlay is null) (_overlay = new OverlayWindow()).Show();
+        if (!_service.Config.ShowOverlay && _overlay is not null)
+        {
+            _overlay.Close();
+            _overlay = null;
+        }
+
+        if (_overlay is not null)
+        {
+            var fan = _service.State.Fans.FirstOrDefault();
+            _overlay.Text = Wording.Temperature(Companion.Processor(_service.State)) + (fan is null ? "" : "   " + HomeViewModel.Reading(fan));
+        }
+
+        if (!OperatingSystem.IsWindows() || _service.Config.UseHotkeys == _hotkeys is not null) return;
+        _hotkeys?.Dispose();
+        _hotkeys = _service.Config.UseHotkeys
+            ? new Hotkeys(QuickProfiles.Length, i => Dispatcher.UIThread.Post(() =>
+            {
+                if (_service is { CanControl: true, HasPermission: true }) _service.Apply(QuickProfiles[i]);
+            })) : null;
+    }
+
     private void OpenWindow()
     {
         _window.Show();
@@ -158,6 +198,7 @@ public sealed class App : Application
     private void Quit(IClassicDesktopStyleApplicationLifetime desktop)
     {
         _quitting = true;
+        _overlay?.Close();
         _tray?.Dispose();
         desktop.Shutdown();
     }
@@ -177,8 +218,7 @@ public sealed class App : Application
         _menu.Items.Add(new NativeMenuItemSeparator());
         if (_service is { CanControl: true, HasPermission: true })
         {
-            string[] ids = [ControlService.AutomaticId, BuiltInProfiles.SilentId, BuiltInProfiles.BalancedId, BuiltInProfiles.GamingId, BuiltInProfiles.MaximumId];
-            foreach (var id in ids) Add(Texts.Get("key." + id), () => _service.Apply(id)).ToggleType = MenuItemToggleType.Radio;
+            foreach (var id in QuickProfiles) Add(Texts.Get("key." + id), () => _service.Apply(id)).ToggleType = MenuItemToggleType.Radio;
             foreach (var profile in _service.CustomProfiles)
                 Add(profile.Name, () => _service.Apply(profile.Id)).ToggleType = MenuItemToggleType.Radio;
             _menu.Items.Add(new NativeMenuItemSeparator());

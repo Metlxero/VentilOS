@@ -228,7 +228,7 @@ public class BehaviorTests
         using var stage = new Stage();
         foreach (var section in Enum.GetValues<Section>())
         {
-            using var shell = new ShellViewModel(stage.Service, _ => { }, _ => { }, section);
+            using var shell = new ShellViewModel(stage.Service, _ => { }, _ => { }, stage.Companion, section);
             Assert.Equal(section, shell.Page);
             Assert.NotNull(shell.Content);
         }
@@ -241,7 +241,7 @@ public class BehaviorTests
         {
             using var stage = new Stage(height: 1800).Go(section);
             var unnamed = stage.Window.GetVisualDescendants().OfType<Control>()
-                .Where(c => c is Slider or ComboBox or NumericUpDown or TextBox or CurveEditor or ListBox
+                .Where(c => c is Slider or ComboBox or NumericUpDown or TextBox or CurveEditor or LineChart or AutoCompleteBox or ListBox
                             && c.IsEffectivelyVisible && c.TemplatedParent is null
                             && string.IsNullOrEmpty(AutomationProperties.GetName(c)))
                 .Select(c => $"{section}: {c.GetType().Name}");

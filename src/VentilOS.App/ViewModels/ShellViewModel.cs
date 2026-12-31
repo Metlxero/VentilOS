@@ -8,7 +8,7 @@ using VentilOS.Core.Ipc;
 
 namespace VentilOS.App.ViewModels;
 
-public enum Section { Home, Details, Settings }
+public enum Section { Home, Details, History, Settings }
 
 public sealed partial class WelcomeViewModel(ControlService service) : ObservableObject
 {
@@ -29,12 +29,14 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public bool HasUpdate => Update is not null;
 
     private readonly ControlService _service;
+    private readonly Companion _companion;
     private readonly Action<string> _changeLanguage;
     private readonly Action<ThemePreference> _changeTheme;
     private string? _trialFan;
 
-    public ShellViewModel(ControlService service, Action<string> changeLanguage, Action<ThemePreference> changeTheme, Section page = Section.Home)
+    public ShellViewModel(ControlService service, Action<string> changeLanguage, Action<ThemePreference> changeTheme, Companion companion, Section page = Section.Home)
     {
+        _companion = companion;
         _service = service;
         _changeLanguage = changeLanguage;
         _changeTheme = changeTheme;
@@ -54,7 +56,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial bool ShowNavigation { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsHome), nameof(IsDetails), nameof(IsSettings))]
+    [NotifyPropertyChangedFor(nameof(IsHome), nameof(IsDetails), nameof(IsHistory), nameof(IsSettings))]
     public partial Section Page { get; set; }
 
     [ObservableProperty] public partial bool IsTrying { get; set; }
@@ -63,6 +65,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     public bool IsHome { get => Page == Section.Home; set { if (value) Page = Section.Home; } }
     public bool IsDetails { get => Page == Section.Details; set { if (value) Page = Section.Details; } }
+    public bool IsHistory { get => Page == Section.History; set { if (value) Page = Section.History; } }
     public bool IsSettings { get => Page == Section.Settings; set { if (value) Page = Section.Settings; } }
 
     /// <summary>Por qué no se hizo lo último que se pidió.</summary>
@@ -105,7 +108,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             : Page switch
             {
                 Section.Details => new DetailsViewModel(_service, selected),
-                Section.Settings => new SettingsViewModel(_service, _changeLanguage, _changeTheme),
+                Section.History => new HistoryViewModel(_service, _companion),
+                Section.Settings => new SettingsViewModel(_service, _companion, _changeLanguage, _changeTheme),
                 _ => new HomeViewModel(_service),
             };
         Simulator?.Sync();
@@ -116,6 +120,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         (Content as HomeViewModel)?.Update();
         (Content as DetailsViewModel)?.Update();
+        (Content as HistoryViewModel)?.Update();
         UpdateTrial();
     }
 

@@ -1,5 +1,7 @@
+using VentilOS.Core.Automation;
 using VentilOS.Core.Control;
 using VentilOS.Core.Machine;
+using VentilOS.Core.Monitoring;
 
 namespace VentilOS.Core.Configuration;
 
@@ -42,6 +44,23 @@ public sealed record AppConfig
     /// <summary>Consultar en GitHub si hay una versión nueva.</summary>
     public bool CheckUpdates { get; init; } = true;
 
+    /// <summary>Temperatura del procesador a la que se avisa. Null no avisa.</summary>
+    public double? AlertTemperature { get; init; } = 85;
+
+    /// <summary>Muestra la temperatura sobre los demás programas.</summary>
+    public bool ShowOverlay { get; init; }
+
+    /// <summary>Atajos de teclado que funcionan desde cualquier programa.</summary>
+    public bool UseHotkeys { get; init; }
+
+    public IReadOnlyList<ProfileRule> Rules { get; init; } = [];
+
+    /// <summary>Complementos permitidos, con la huella que tenían al permitirlos.</summary>
+    public IReadOnlyDictionary<string, string> EnabledPlugins { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Últimas pruebas térmicas, de la más antigua a la más nueva.</summary>
+    public IReadOnlyList<ThermalResult> ThermalResults { get; init; } = [];
+
     /// <summary>Ventiladores que el usuario autorizó a controlar.</summary>
     public IReadOnlyList<string> ControlledFans { get; init; } = [];
 
@@ -51,5 +70,5 @@ public sealed record AppConfig
     /// </summary>
     public AppConfig ForMachine(MachineIdentity machine) => MachineFingerprint == machine.Fingerprint
         ? this
-        : this with { MachineFingerprint = machine.Fingerprint, ControlledFans = [], ModeOverride = null, SetupCompleted = false };
+        : this with { MachineFingerprint = machine.Fingerprint, ControlledFans = [], ModeOverride = null, SetupCompleted = false, ThermalResults = [] };
 }
