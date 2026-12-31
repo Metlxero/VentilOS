@@ -29,7 +29,7 @@ public sealed class History
         // Un reloj que retrocede no debe dejar el historial detenido.
         if (state.Timestamp - _last < Every && state.Timestamp >= _last) return false;
         // Un modo no es un número: no hay nada que dibujar.
-        var fans = state.Fans.Where(f => !f.Fan.HasModes);
+        var fans = state.Fans.Where(f => !f.Fan.HasModes || f.Fan.ReportsRpm);
         HistorySeries[] series =
         [
             .. state.Sensors.Where(s => s.Sensor.Kind == SensorKind.Temperature).Select(s => new HistorySeries(s.Sensor.Id, sensorName?.Invoke(s.Sensor) ?? s.Sensor.Name, "°C")),

@@ -26,17 +26,17 @@ public sealed class AcpiTable
             ? new AcpiTable(data) : null;
 
     /// <summary>
-    /// Registro de cada campo, si un mismo bloque los declara todos con un byte completo. Null si no aparecen
+    /// Registro de cada campo, si un mismo bloque los declara todos con ese tamaño. Null si no aparecen
     /// juntos, o si hay dos bloques que no coinciden.
     /// </summary>
-    public IReadOnlyDictionary<string, byte>? Registers(IReadOnlyCollection<string> names)
+    public IReadOnlyDictionary<string, byte>? Registers(IReadOnlyCollection<string> names, int bits = 8)
     {
         Dictionary<string, byte>? found = null;
         foreach (var block in Blocks())
         {
             var fields = new Dictionary<string, byte>();
             foreach (var f in block.Fields)
-                if (f.Bits == 8 && f.Bit % 8 == 0 && f.Bit / 8 <= byte.MaxValue) fields[f.Name] = (byte)(f.Bit / 8);
+                if (f.Bits == bits && f.Bit % 8 == 0 && (f.Bit + bits - 1) / 8 <= byte.MaxValue) fields[f.Name] = (byte)(f.Bit / 8);
             if (!names.All(fields.ContainsKey)) continue;
             var these = names.ToDictionary(n => n, n => fields[n]);
             if (found is not null && names.Any(n => found[n] != these[n])) return null;

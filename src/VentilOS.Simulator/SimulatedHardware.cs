@@ -76,8 +76,9 @@ public sealed class SimulatedHardware(SimulatedMachine machine, SimulatedClock c
         return new HardwareSnapshot(now, sensors, machine.Fans.ToDictionary(f => f.Id, f =>
         {
             var state = _fans[f.Id];
-            if (f.HasModes) return new FanReading(null, null, state.Mode);
             double rpm = state.Blocked ? 0 : Math.Round(state.Percent / 100 * MaximumRpm);
+            // Estas laptops solo informan centenas.
+            if (f.HasModes) return new FanReading(f.ReportsRpm ? Math.Round(rpm / 100) * 100 : null, null, state.Mode);
             return new FanReading(f.ReportsRpm ? rpm : null, Math.Round(state.Percent, 1));
         }));
     }

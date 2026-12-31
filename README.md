@@ -16,7 +16,7 @@ Muestra las temperaturas y las RPM de tu computadora con Windows 10 u 11, y te d
 El programa reconoce la marca y el modelo al instalarse y dice qué se puede hacer.
 
 - **Laptops:** solo controla el modelo exacto que esté en el catálogo. Un modelo parecido no basta. Lista en [docs/COMPATIBILIDAD.md](docs/COMPATIBILIDAD.md). Si falta el tuyo, así se [agrega una laptop](docs/AGREGAR-UNA-LAPTOP.md).
-- **Laptops Lenovo con modos (Fn + Q):** Automático, Silencio y Fuerte, sin porcentajes ni RPM. Solo aparecen si la propia laptop dice que los tiene. En los modelos que nadie ha probado, cada cambio se deshace en 15 segundos hasta que conserves uno. [Cómo funciona](docs/MODOS-DE-LENOVO.md).
+- **Laptops Lenovo con modos (Fn + Q):** Automático, Silencio y Fuerte, sin porcentajes. Solo aparecen si la propia laptop dice que los tiene. En los modelos que nadie ha probado, cada cambio se deshace en 15 segundos hasta que conserves uno. En la Yoga 7 14ITL5 también intenta leer las RPM, con PawnIO. [Cómo funciona](docs/MODOS-DE-LENOVO.md).
 - **PC de escritorio:** depende del chip de la placa.
 - **Las demás:** temperaturas y RPM, sin control.
 
@@ -80,4 +80,4 @@ Más detalles: [complementos](docs/COMPLEMENTOS.md), [cómo publicar](docs/PUBLI
 
 GPL-3.0. Consulta [LICENSE](LICENSE).
 
-Los perfiles de laptops vienen de [NBFC-Linux](https://github.com/nbfc-linux/nbfc-linux) y de NoteBook FanControl, de Stefan Hirschmann y colaboradores, también GPL-3.0. Cada perfil conserva el nombre de su autor. Los modos de Lenovo se documentaron a partir del controlador [ideapad-laptop](https://github.com/torvalds/linux/blob/master/drivers/platform/x86/lenovo/ideapad-laptop.c) de Linux y de [OpenLenovoSettings](https://github.com/dantmnf/OpenLenovoSettings), sin copiar su código. Los sensores se leen con [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). La lista completa está en [LICENCIAS.txt](tools/paquete/LICENCIAS.txt).
+Los perfiles de laptops vienen de [NBFC-Linux](https://github.com/nbfc-linux/nbfc-linux) y de NoteBook FanControl, de Stefan Hirschmann y colaboradores, también GPL-3.0. Cada perfil conserva el nombre de su autor. Los modos de Lenovo se documentaron a partir del controlador [ideapad-laptop](https://github.com/torvalds/linux/blob/master/drivers/platform/x86/lenovo/ideapad-laptop.c) de Linux y de [OpenLenovoSettings](https://github.com/dantmnf/OpenLenovoSettings), y sus RPM a partir de [yogafan](https://docs.kernel.org/hwmon/yogafan.html), sin copiar su código. Los sensores se leen con [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). La lista completa está en [LICENCIAS.txt](tools/paquete/LICENCIAS.txt).

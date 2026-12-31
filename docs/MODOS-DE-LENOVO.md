@@ -22,7 +22,7 @@ Hasta aquí solo se pregunta: no cambia nada. Si algo no coincide, los modos no 
 
 ## Qué se envía
 
-Se usa el controlador de energía que Lenovo instala en Windows. No hace falta PawnIO.
+Se usa el controlador de energía que Lenovo instala en Windows. Para cambiar de modo no hace falta PawnIO.
 
 | Modo | Orden |
 |---|---|
@@ -36,9 +36,21 @@ El significado de los números está en el controlador [ideapad-laptop](https://
 
 ## Qué se probó
 
-En una Yoga 7 14ITL5 con BIOS F5CN64WW, con una prueba aparte y no con el programa completo: Fuerte y Silencio se mantuvieron 45 segundos cada uno, y volvió a Automático. No se midió el ruido ni las RPM, porque esa laptop no las informa.
+En una Yoga 7 14ITL5 con BIOS F5CN64WW, con una prueba aparte y no con el programa completo: Fuerte y Silencio se mantuvieron 45 segundos cada uno, y volvió a Automático. No se midió el ruido ni las RPM.
 
 La Yoga contesta con la revisión 4 de la función. Linux advierte que esa revisión puede no funcionar en algunos modelos, y por eso los demás se muestran como "sin probar".
+
+## Las RPM
+
+Solo en la Yoga 7 14ITL5, y **sin comprobar todavía en la laptop real**. Hace falta PawnIO.
+
+Su firmware guarda la velocidad en el campo `FANS`, registro 6. El controlador [yogafan](https://docs.kernel.org/hwmon/yogafan.html) de Linux explica que en las Yoga ese número son centenas de RPM: 28 son 2 800. Ese modelo exacto no está en su lista, pero sí varios parecidos con el mismo registro.
+
+El firmware llega a esa memoria por otra puerta que la que usa VentilOS. Por eso, antes de mostrar nada, el programa lee la capacidad y el voltaje de la batería, que están en la misma memoria, y los compara con los que informa Windows. Si no coinciden, solo muestra el modo.
+
+Es solo lectura: esa parte del programa no puede escribir en el chip. Windows usa la misma puerta, así que una lectura solo vale si sale igual dos veces seguidas.
+
+El resultado aparece en el informe, en la línea que empieza por `RPM de Lenovo:`.
 
 ## Si tienes otra Lenovo
 

@@ -223,7 +223,7 @@ public sealed partial class HomeViewModel : ObservableObject
 
         // Si un ventilador falla, el dibujo lo muestra a él en lugar del principal.
         var main = state.Fans.FirstOrDefault(f => f.IsStalled) ?? state.Fans.FirstOrDefault();
-        Speed = main?.Mode is { } drawn ? DrawnSpeed(drawn) : main is null || main.Rpm == 0 ? 0 : main.Percent ?? Math.Clamp((main.Rpm ?? 0) / TypicalTopRpm * 100, 0, 100);
+        Speed = main is { Mode: { } drawn, Rpm: null } ? DrawnSpeed(drawn) : main is null || main.Rpm == 0 ? 0 : main.Percent ?? Math.Clamp((main.Rpm ?? 0) / TypicalTopRpm * 100, 0, 100);
         Pace = _service.Link != FeedStatus.Connected ? "" : main is null ? Texts.Get("fan.none") : main.Mode is { } mode ? Texts.Get("fan.mode." + mode.ToString().ToLowerInvariant()) : Wording.FanPace(main.Percent, main.Rpm);
         FanName = main is null || state.Fans.Count == 1 ? "" : _service.FanName(main.Fan);
         (BigNumber, BigUnit) = main switch
@@ -248,7 +248,7 @@ public sealed partial class HomeViewModel : ObservableObject
         UpdateAlert(state);
     }
 
-    // Solo para dibujar el giro: estas laptops no informan la velocidad.
+    // Solo para dibujar el giro cuando no se conoce la velocidad.
     private static double DrawnSpeed(FanMode mode) => mode switch { FanMode.Quiet => 20, FanMode.Performance => 75, _ => 45 };
 
     private static string IdOf(FanMode mode) => mode switch
@@ -258,6 +258,7 @@ public sealed partial class HomeViewModel : ObservableObject
 
     public static string Reading(FanStatus fan) => fan switch
     {
+        { Mode: { } mode, Rpm: { } rpm } => $"{Texts.Get("key." + IdOf(mode))}, {Wording.Number(rpm)} RPM",
         { Mode: { } mode } => Texts.Get("key." + IdOf(mode)),
         { Rpm: { } rpm } => $"{Wording.Number(rpm)} RPM",
         { Percent: { } percent } => $"{Wording.Number(percent)} %",

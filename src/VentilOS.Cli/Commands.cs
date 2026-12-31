@@ -66,7 +66,7 @@ public static class Commands
 
         static string Number(double? value) => value?.ToString("0.#", CultureInfo.InvariantCulture) ?? "sin dato";
         foreach (var sensor in sensors) await output.WriteLineAsync($"{sensor.Name}: {Number(sensor.Value)}");
-        foreach (var fan in fans) await output.WriteLineAsync($"{fan.Name}: {(fan.Mode is null ? $"{Number(fan.Rpm)} RPM, {Number(fan.Percent)} %" : $"modo {fan.Mode}")}");
+        foreach (var fan in fans) await output.WriteLineAsync($"{fan.Name}: {(fan.Mode is null ? $"{Number(fan.Rpm)} RPM, {Number(fan.Percent)} %" : $"modo {fan.Mode}, {Number(fan.Rpm)} RPM")}");
         return 0;
     }
 

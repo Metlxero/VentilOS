@@ -56,7 +56,7 @@ public sealed record SimulatedMachine(
     public static SimulatedMachine ModesLaptop { get; } = new(
         new("LENOVO", "Laptop simulada con modos", "Placa simulada", "SIM-1", FormFactor.Laptop),
         CommonSensors,
-        [new(LenovoModes.FanId, "Ventilador", FanKind.Fan, true, true, false, 0, HasModes: true)])
+        [new(LenovoModes.FanId, "Ventilador", FanKind.Fan, true, true, true, 0, HasModes: true)])
     {
         Method = LenovoModes.Describe(),
     };
@@ -65,7 +65,7 @@ public sealed record SimulatedMachine(
     public static SimulatedMachine UntestedModesLaptop { get; } = ModesLaptop with
     {
         Identity = ModesLaptop.Identity with { Model = "Laptop hermana con modos" },
-        Fans = [ModesLaptop.Fans[0] with { NeedsTest = true }],
+        Fans = [ModesLaptop.Fans[0] with { NeedsTest = true, ReportsRpm = false }],
     };
 
     /// <summary>Laptop sin método de control conocido.</summary>

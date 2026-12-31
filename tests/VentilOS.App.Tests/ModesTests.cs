@@ -39,7 +39,7 @@ public class ModesTests
         Assert.False(home.ShowTest);
         Assert.Equal([ControlService.AutomaticId, BuiltInProfiles.SilentId, BuiltInProfiles.GamingId], home.Keys.Select(k => k.Id));
         Assert.Equal(ControlService.AutomaticId, Pressed(stage));
-        Assert.Null(home.BigNumber);
+        Assert.NotNull(home.BigNumber);
 
         Press(stage, BuiltInProfiles.SilentId);
         Assert.Equal(FanMode.Quiet, stage.Service.Simulation!.ModeOf(Fan));
@@ -63,7 +63,9 @@ public class ModesTests
     public void Sibling_laptop_tries_each_mode_until_one_is_kept()
     {
         using var stage = new Stage(SimulatedMachine.UntestedModesLaptop);
-        Assert.Equal(Texts.Get("home.modes.untested"), Assert.IsType<HomeViewModel>(stage.Shell.Content).ModesNote);
+        var home = Assert.IsType<HomeViewModel>(stage.Shell.Content);
+        Assert.Equal(Texts.Get("home.modes.untested"), home.ModesNote);
+        Assert.Null(home.BigNumber);
         Press(stage, BuiltInProfiles.SilentId);
         Assert.True(stage.Shell.IsTrying);
         Assert.Equal(BuiltInProfiles.SilentId, Pressed(stage));

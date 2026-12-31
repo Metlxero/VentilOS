@@ -12,4 +12,4 @@ Figtree, OFL-1.1: https://github.com/erikdkennedy/figtree
 PawnIO no viene incluido. El instalador lo descarga de su versión oficial, https://pawnio.eu
 Perfiles de laptops de NBFC-Linux, GPL-3.0, convertidos a otro formato: https://github.com/nbfc-linux/nbfc-linux
 Cada perfil conserva el nombre de su autor. Vienen del proyecto NoteBook FanControl de Stefan Hirschmann y colaboradores.
-Modos de Lenovo: información del controlador ideapad-laptop de Linux y de OpenLenovoSettings. No se copió su código.
+Modos de Lenovo: información del controlador ideapad-laptop de Linux y de OpenLenovoSettings. RPM: controlador yogafan de Linux. No se copió su código.

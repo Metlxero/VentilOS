@@ -40,6 +40,9 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
     private EcFans? _laptop;
     private LenovoModes? _modes;
     private string? _modesNote;
+    private LenovoFanSpeed? _speed;
+    private Task<BatteryFacts?>? _battery;
+    private string? _speedNote, _speedNoteShown;
     private int _modesTries;
     private readonly AcpiTable? _firmware;
     private SupportReport _support = null!;
@@ -164,6 +167,7 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         var identified = !_identified && now >= _nextTry;
         if (identified) Identify(now);
         PollLaptop(now);
+        PollSpeed(now);
 
         var live = hardware.SelectMany(h => h.Sensors.Select(s => (Raw: Describe(h, s), Sensor: s))).ToArray();
         var byId = live.GroupBy(l => l.Raw.Id).ToDictionary(g => g.Key, g => g.First().Sensor);
@@ -225,9 +229,9 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         AddLaptopFans(fans, speeds, now);
         if (_modes is not null)
         {
-            fans.Add(new FanDescriptor(LenovoModes.FanId, "Ventilador", FanKind.Fan, IsControllable: true, CanRestore: true, ReportsRpm: false,
+            fans.Add(new FanDescriptor(LenovoModes.FanId, "Ventilador", FanKind.Fan, IsControllable: true, CanRestore: true, ReportsRpm: _speed is not null,
                 MinimumSafePercent: 0, NeedsTest: !_modes.IsTested, HasModes: true));
-            speeds[LenovoModes.FanId] = new FanReading(null, null, _modes.Mode);
+            speeds[LenovoModes.FanId] = new FanReading(_speed?.Rpm, null, _modes.Mode);
         }
 
         var support = _support.Reason is SupportReason.NoDesktopController && board.Count + gpu.Count > 0
@@ -239,7 +243,9 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         StartSurvey(hardware);
         var surveyed = !_surveyShown && _survey is { IsCompleted: true };
         _surveyShown |= surveyed;
-        if (structure || surveyed || Report!.NeedsRestart != _guard.NeedsRestart || !Report.Conflicts.SequenceEqual(_conflicts))
+        var speedNews = _speedNote != _speedNoteShown;
+        _speedNoteShown = _speedNote;
+        if (structure || surveyed || speedNews || Report!.NeedsRestart != _guard.NeedsRestart || !Report.Conflicts.SequenceEqual(_conflicts))
             Report = new HardwareReport(_version, Machine, _driver is not null, support, _modes is not null ? LenovoModes.Describe() : _laptop?.Profile.Describe(_catalog.Source), sensors, fans, _guard.NeedsRestart, _conflicts,
                 Notes(hardware, live.Select(l => l.Raw), sensors), _catalog.Version);
         return structure;
@@ -266,7 +272,7 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
     /// <summary>Busca el perfil del modelo exacto y comprueba, solo leyendo, que encaja con el chip.</summary>
     private void Identify(DateTimeOffset now)
     {
-        (_laptop, _modes) = (null, null);
+        (_laptop, _modes, _speed, _battery, _speedNote) = (null, null, null, null, null);
         _bus?.Dispose();
         _bus = null;
         _support = _catalog.ToModels().Evaluate(Machine);
@@ -327,7 +333,56 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
 
         _modes = modes;
         _support = _support with { Level = SupportLevel.ControlAvailable, Reason = modes.IsTested ? SupportReason.VendorMethod : SupportReason.VendorMethodUntested };
+        if (modes.IsTested) FindSpeed();
         return true;
+    }
+
+    /// <summary>Las RPM son un extra: si no se pueden leer, los modos funcionan igual.</summary>
+    private void FindSpeed()
+    {
+        if (_driver is null)
+        {
+            _speedNote = "hace falta PawnIO";
+            return;
+        }
+
+        try
+        {
+            var bus = _bus = new EcBus();
+            _speed = LenovoFanSpeed.Find(_firmware, bus.Read);
+            _speedNote = _speed?.Facts ?? "el firmware no dice dónde están";
+        }
+        catch (IOException e)
+        {
+            _speedNote = e.Message;
+        }
+    }
+
+    private void PollSpeed(DateTimeOffset now)
+    {
+        if (_speed is null) return;
+        // Aparte, porque Windows puede tardar segundos en contestar.
+        if (_battery is null && _speed.WantsBattery(now)) _battery = Task.Run(Battery.Read);
+        if (_battery is { IsCompleted: true } done)
+        {
+            _speed.Confirm(done.IsCompletedSuccessfully ? done.Result : null);
+            (_battery, _speedNote) = (null, _speed.Facts);
+            if (_speed.IsRejected)
+            {
+                _speed = null;
+                return;
+            }
+        }
+
+        try
+        {
+            _speed.Poll(now);
+        }
+        catch (IOException e)
+        {
+            // Otro programa puede tener el chip ocupado: esa vez no se muestra nada.
+            _errors["RPM"] = e.Message;
+        }
     }
 
     private static bool Agrees(IReadOnlyDictionary<string, byte> expected, IReadOnlyDictionary<string, byte>? found) =>
@@ -477,6 +532,7 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
             $"Catálogo de laptops: {_catalog.Version}, {_catalog.Source}",
             .. Machine.FormFactor == FormFactor.Laptop ? [FirmwareNote()] : Array.Empty<string>(),
             .. _modesNote is null ? [] : new[] { $"Modos de Lenovo: {_modesNote}" },
+            .. _speedNote is null ? [] : new[] { $"RPM de Lenovo: {_speedNote}" },
             .. hardware.Select(h => $"Componente: {h.HardwareType}, {h.Name}"),
             .. _errors.Select(e => $"Error al leer {e.Key}: {e.Value}"),
             .. raw.Where(r => r.Kind == ReadingKind.Control).Select(r => $"Control: {r.Device}, {r.Index}, {r.Name}"),
