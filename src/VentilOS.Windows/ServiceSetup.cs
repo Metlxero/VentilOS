@@ -16,8 +16,11 @@ public static class ServiceSetup
     public const string ServiceName = AppInfo.Name;
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(20);
 
-    private static string Target => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AppInfo.Name, "Servicio");
+    private static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AppInfo.Name);
+    private static string Target => Path.Combine(Root, "Servicio");
+
+    /// <summary>Junto al servicio, donde solo un administrador puede escribir: decide sobre los ventiladores.</summary>
+    public static string PlanPath => Path.Combine(Root, "Datos", "plan.json");
 
     public static void Install()
     {
@@ -28,10 +31,10 @@ public static class ServiceSetup
 
         var path = $"\"{Path.Combine(Target, Path.GetFileName(Environment.ProcessPath!))}\"";
         if (Find() is null)
-            Sc("create", ServiceName, "binPath=", path, "start=", "auto", "DisplayName=", $"{AppInfo.Name}: lectura de sensores");
+            Sc("create", ServiceName, "binPath=", path, "start=", "auto", "DisplayName=", $"{AppInfo.Name}: ventiladores y sensores");
         else
             Sc("config", ServiceName, "binPath=", path, "start=", "auto");
-        Sc("description", ServiceName, "Lee temperaturas y velocidad de los ventiladores. No cambia nada en el equipo.");
+        Sc("description", ServiceName, "Lee temperaturas y controla los ventiladores que se le permitan. Al detenerse, les devuelve el modo automático.");
         Sc("failure", ServiceName, "reset=", "86400", "actions=", "restart/5000/restart/30000//0");
 
         using var service = Find() ?? throw new InvalidOperationException("Windows no registró el servicio.");
@@ -51,6 +54,7 @@ public static class ServiceSetup
 
         if (Directory.Exists(Target) && !AppContext.BaseDirectory.StartsWith(Target, StringComparison.OrdinalIgnoreCase))
             Empty(Target);
+        if (Directory.Exists(Path.GetDirectoryName(PlanPath))) Empty(Path.GetDirectoryName(PlanPath)!);
     }
 
     private static ServiceController? Find() =>

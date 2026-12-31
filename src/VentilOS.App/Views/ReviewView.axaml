@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:VentilOS.App.ViewModels" xmlns:s="using:VentilOS.App.Services" xmlns:i="using:VentilOS.Core.Ipc"
+             x:Class="VentilOS.App.Views.ReviewView" x:DataType="vm:ReviewViewModel">
+  <ScrollViewer>
+    <StackPanel MaxWidth="720" Margin="32,32,32,40" Spacing="24">
+      <StackPanel Spacing="8">
+        <TextBlock Classes="title" Text="{s:T review.title}"/>
+        <TextBlock Classes="muted" Text="{Binding Machine}"/>
+      </StackPanel>
+      <StackPanel Spacing="12">
+        <TextBlock Classes="soft" Text="{s:T review.body}"/>
+        <TextBlock Classes="soft" Text="{s:T review.undo}"/>
+        <TextBlock Classes="soft" Text="{s:T review.risk}"/>
+      </StackPanel>
+      <WrapPanel ItemSpacing="8" LineSpacing="8">
+        <Button Classes="primary" Content="{s:T review.accept}" Command="{Binding AcceptCommand}" Padding="20,12"/>
+        <Button Content="{s:T review.back}" Command="{Binding BackCommand}" Padding="20,12"/>
+      </WrapPanel>
+      <Border Classes="card" Padding="24,20">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="section" Text="{s:T review.details}"/>
+          <TextBlock Classes="muted" Text="{Binding Source}" TextWrapping="Wrap"/>
+          <ItemsControl ItemsSource="{Binding Writes}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="i:WriteStep">
+                <Border BorderBrush="{DynamicResource Hairline}" BorderThickness="0,1,0,0" Padding="0,12">
+                  <StackPanel Spacing="4">
+                    <TextBlock Text="{Binding Purpose}" TextWrapping="Wrap" FontWeight="Medium"/>
+                    <TextBlock Classes="muted number" TextWrapping="Wrap">
+                      <Run Text="{Binding Target}"/><Run Text=": "/><Run Text="{Binding Values}"/>
+                    </TextBlock>
+                    <TextBlock Classes="muted number" TextWrapping="Wrap">
+                      <Run Text="{s:T review.restore}"/><Run Text=" "/><Run Text="{Binding Restore}"/>
+                    </TextBlock>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

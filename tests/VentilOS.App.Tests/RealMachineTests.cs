@@ -2,9 +2,12 @@ using System.IO.Pipes;
 using Avalonia.Headless.XUnit;
 using VentilOS.App.Services;
 using VentilOS.App.ViewModels;
+using VentilOS.Core.Control;
 using VentilOS.Core.Hardware;
 using VentilOS.Core.Ipc;
 using VentilOS.Core.Machine;
+using VentilOS.Core.Safety;
+using VentilOS.Simulator;
 
 namespace VentilOS.App.Tests;
 
@@ -21,19 +24,26 @@ public class RealMachineTests
 
     private static HardwareReport Report(bool driver = true) => new("0.1.0",
         new("Hewlett-Packard", "HP ProBook de prueba", "1234", "68SRR", FormFactor.Laptop), driver,
+        new ModelCatalog([]).Evaluate(new("Hewlett-Packard", "HP ProBook de prueba", "1234", "68SRR", FormFactor.Laptop)), null,
         [
             new("cpu", "Procesador", SensorKind.Temperature, ComponentKind.Cpu, true),
             new("c1", "Procesador, núcleo 1", SensorKind.Temperature, ComponentKind.Cpu),
             new("disk", "Disco", SensorKind.Temperature, ComponentKind.Storage, true),
         ],
-        [new("hp/fan/0", "Ventilador", FanKind.Fan, false, false, true, 0)], ["PawnIO: 2.2.0"]);
+        [new("hp/fan/0", "Ventilador", FanKind.Fan, false, false, true, 0)], false, [], ["PawnIO: 2.2.0"]);
 
-    private static HardwareSnapshot Snapshot(double? cpu)
+    private static ControlState Snapshot(double? cpu)
     {
-        var now = DateTimeOffset.UtcNow;
-        return new(now, new Dictionary<string, SensorReading> { ["cpu"] = new(cpu, now), ["c1"] = new(cpu, now), ["disk"] = new(38, now) },
-            new Dictionary<string, FanReading> { ["hp/fan/0"] = new(2450, null) });
+        var report = Report();
+        var engine = new EngineState(DateTimeOffset.UtcNow,
+            [.. report.Sensors.Select(x => new SensorStatus(x, x.Id == "disk" ? 38 : cpu,
+                cpu is null && x.Id != "disk" ? SensorHealth.Missing : SensorHealth.Healthy, cpu is { } v ? new SensorStatistics(v, v, v) : null))],
+            [new FanStatus(report.Fans[0], 2450, null, null, FanControlState.ReadOnly, false, null)], false, false);
+        return new(engine, new ControlPlan(), new Dictionary<string, FanSetting>(), []);
     }
+
+    private static NamedPipeServerStream Pipe(string name) =>
+        new(name, PipeDirection.InOut, FeedServer.MaximumClients, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
 
     private static void Until(Stage stage, Func<bool> condition, Action? each = null)
     {
@@ -65,8 +75,7 @@ public class RealMachineTests
         stage.Shot("13-activar");
 
         using var stop = new CancellationTokenSource();
-        var server = new FeedServer(() => new NamedPipeServerStream(name, PipeDirection.Out, FeedServer.MaximumClients,
-            PipeTransmissionMode.Byte, PipeOptions.Asynchronous));
+        var server = new FeedServer(() => Pipe(name), _ => CommandResult.Accepted);
         var running = Task.Run(() => server.RunAsync(stop.Token));
         server.Publish(Report(driver: false));
         Until(stage, () => stage.Service.Link == FeedStatus.Connected, () => server.Publish(Snapshot(null)));
@@ -106,5 +115,65 @@ public class RealMachineTests
         Until(stage, () => stage.Service.Link != FeedStatus.Connected);
         Assert.Null(Assert.IsType<HomeViewModel>(stage.Shell.Content).BigNumber);
         Assert.True(stage.Service.Config.SetupCompleted);
+    }
+
+    /// <summary>De la bienvenida a las teclas en una laptop, con el control en otro proceso.</summary>
+    [AvaloniaFact]
+    public void Laptop_is_explained_tested_and_controlled_through_the_service()
+    {
+        var name = "ventilos-app-" + Guid.NewGuid().ToString("N")[..8];
+        var clock = new SimulatedClock();
+        var machine = SimulatedMachine.Laptop;
+        var hardware = new SimulatedHardware(machine, clock);
+        ControlPlan? saved = null;
+        using var session = new ControlSession(hardware, clock, true, new ControlPlan { MachineFingerprint = machine.Identity.Fingerprint }, p => saved = p);
+        FeedServer? server = null;
+        server = new FeedServer(() => Pipe(name), command =>
+        {
+            var result = session.Execute(command);
+            server!.Publish(session.State());
+            return result;
+        });
+        using var stop = new CancellationTokenSource();
+        var running = Task.Run(() => server.RunAsync(stop.Token));
+        var support = new ModelCatalog([new(machine.Identity.Model, "a", "s", ProfileTrust.Untested, true)]).Evaluate(machine.Identity);
+        server.Publish(new HardwareReport("0", machine.Identity, true, support, machine.Method, machine.Sensors, machine.Fans, false, [], []));
+        server.Publish(session.State());
+        void Second()
+        {
+            clock.Advance(TimeSpan.FromSeconds(1));
+            session.Tick();
+            server.Publish(session.State());
+        }
+
+        using var stage = new Stage(new FeedClient(name, TimeSpan.FromMilliseconds(100)), new FakeSetup(SetupResult.Done));
+        Until(stage, () => stage.Shell.Content is WelcomeViewModel { CanControl: true });
+        ((WelcomeViewModel)stage.Shell.Content!).AllowCommand.Execute(null);
+        stage.Run(1);
+
+        // Antes del permiso se ve qué se va a escribir.
+        var review = Assert.IsType<ReviewViewModel>(stage.Shell.Content);
+        Assert.Contains(review.Writes, w => w.Target == "Registro 47" && w.Restore.Length > 0);
+        stage.Shot("19-antes-de-controlar");
+        Assert.Empty(hardware.Writes);
+        review.AcceptCommand.Execute(null);
+        Until(stage, () => saved is not null && stage.Shell.Content is HomeViewModel { ShowTest: true, ShowKeys: false });
+        Assert.Empty(hardware.Writes);
+        stage.Shot("20-comprobar");
+
+        ((HomeViewModel)stage.Shell.Content!).Test!.StartCommand.Execute(null);
+        Until(stage, () => stage.Shell.Content is HomeViewModel { Test.IsAsking: true }, Second);
+        Assert.All(hardware.Writes, w => Assert.Equal(100, w.Percent));
+        stage.Shot("21-pregunta");
+        ((HomeViewModel)stage.Shell.Content!).Test!.YesCommand.Execute(null);
+        Until(stage, () => stage.Shell.Content is HomeViewModel { ShowTest: false, ShowKeys: true }, Second);
+        Assert.False(hardware.IsAutomatic("cpu.fan"));
+
+        ((HomeViewModel)stage.Shell.Content!).Keys.Single(k => k.Id == BuiltInProfiles.MaximumId).PressCommand.Execute(null);
+        Until(stage, () => saved!.Profile.Id == BuiltInProfiles.MaximumId && hardware.PercentOf("cpu.fan") == 100, Second);
+        Until(stage, () => stage.Service.Plan.Profile.Id == BuiltInProfiles.MaximumId);
+        Assert.Equal(BuiltInProfiles.MaximumId, stage.Service.Config.ActiveProfileId);
+        stop.Cancel();
+        Assert.True(running.Wait(TimeSpan.FromSeconds(5)));
     }
 }

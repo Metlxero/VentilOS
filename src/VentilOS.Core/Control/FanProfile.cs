@@ -7,23 +7,28 @@ public sealed record FanProfile(string Id, string Name, IReadOnlyDictionary<stri
 
 public static class BuiltInProfiles
 {
+    public const string AutomaticId = "automatic";
+    public const string CustomId = "custom";
     public const string SilentId = "silent";
     public const string BalancedId = "balanced";
     public const string GamingId = "gaming";
     public const string MaximumId = "maximum";
+
+    /// <summary>Todos los ventiladores en manos del BIOS o firmware.</summary>
+    public static FanProfile Automatic { get; } = new(AutomaticId, AutomaticId, new Dictionary<string, FanSetting>());
 
     private static readonly FanCurve Silent = new([new(40, 25), new(60, 35), new(75, 60), new(85, 100)]);
     private static readonly FanCurve Balanced = new([new(40, 30), new(55, 45), new(70, 70), new(82, 100)]);
     private static readonly FanCurve Gaming = new([new(40, 45), new(55, 60), new(68, 85), new(78, 100)]);
 
     /// <summary>Crea los perfiles para los ventiladores y sensores reales del equipo.</summary>
-    public static IReadOnlyList<FanProfile> Create(IHardwareProvider hardware)
+    public static IReadOnlyList<FanProfile> Create(IReadOnlyList<SensorDescriptor> sensors, IReadOnlyList<FanDescriptor> fans)
     {
-        var inputs = hardware.Sensors
+        var inputs = sensors
             .Where(s => s is { Kind: SensorKind.Temperature, IsPrimary: true, Component: ComponentKind.Cpu or ComponentKind.Gpu })
             .Select(s => new MixInput(s.Id)).ToArray();
 
-        FanProfile Build(string id, string name, FanCurve curve) => new(id, name, hardware.Fans
+        FanProfile Build(string id, string name, FanCurve curve) => new(id, name, fans
             .Where(f => f.IsControllable)
             .ToDictionary(f => f.Id, f => inputs.Length == 0
                 ? AutomaticSetting.Instance
@@ -34,7 +39,7 @@ public static class BuiltInProfiles
             Build(SilentId, "Silencio", Silent),
             Build(BalancedId, "Equilibrado", Balanced),
             Build(GamingId, "Juego", Gaming),
-            new(MaximumId, "Máximo", hardware.Fans.Where(f => f.IsControllable)
+            new(MaximumId, "Máximo", fans.Where(f => f.IsControllable)
                 .ToDictionary(f => f.Id, f => (FanSetting)new FixedSetting(100))),
         ];
     }

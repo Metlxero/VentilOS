@@ -19,7 +19,7 @@ var clock = new SimulatedClock();
 var hardware = new SimulatedHardware(SimulatedMachine.Desktop, clock);
 using var engine = new FanEngine(hardware, clock);
 foreach (var fan in hardware.Fans) engine.EnableControl(fan.Id);
-var profiles = BuiltInProfiles.Create(hardware).ToDictionary(p => p.Id);
+var profiles = BuiltInProfiles.Create(hardware.Sensors, hardware.Fans).ToDictionary(p => p.Id);
 
 Show("Perfil Silencio, en reposo", () => engine.ApplyProfile(profiles[BuiltInProfiles.SilentId]), 120);
 Show("Perfil Silencio, uso al 80 %", () => hardware.Load = 80, 120);

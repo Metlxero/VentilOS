@@ -123,6 +123,38 @@ public class BehaviorTests
     }
 
     [AvaloniaFact]
+    public void Advanced_fan_tools_work_from_details()
+    {
+        using var stage = new Stage().Go(Section.Details);
+        stage.Service.Simulation!.Load = 5;
+        stage.Run(40);
+        FanEditor Editor() => Assert.IsType<DetailsViewModel>(stage.Shell.Content).SelectedFan!;
+        Editor().MeasureCommand.Execute(null);
+        stage.Run(1);
+        Assert.True(Editor().IsRunning);
+        stage.Shot("22-midiendo").Run(150);
+        Assert.False(Editor().IsRunning);
+        Assert.NotNull(Editor().MeasuredText);
+
+        Editor().IsQuiet = true;
+        Editor().Limit = 65;
+        Editor().TryCommand.Execute(null);
+        stage.Run(1).Shot("23-silencioso");
+        stage.Service.Keep(Editor().Id);
+        Assert.Equal(65, Assert.IsType<QuietSetting>(stage.Service.SettingOf(Editor().Id)).Limit);
+
+        Editor().IsPump = true;
+        Assert.Equal(FanKind.Pump, stage.Service.Fans[0].Kind);
+        Assert.Equal(50, Editor().Floor);
+        Assert.False(Editor().CanMeasure);
+
+        stage.Service.Simulation.SetSensor("cpu.package", 80);
+        stage.Run(1);
+        Editor().IdentifyCommand.Execute(null);
+        Assert.Equal(Texts.Get("refusal.hot"), stage.Shell.Refusal);
+    }
+
+    [AvaloniaFact]
     public void Curve_can_be_edited_with_mouse_and_keyboard()
     {
         var editor = new CurveEditor { Width = 640, Height = 260, Points = [new(40, 30), new(60, 50), new(80, 100)] };

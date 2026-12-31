@@ -5,7 +5,6 @@ using VentilOS.Core;
 using VentilOS.Core.Configuration;
 using VentilOS.Core.Control;
 using VentilOS.Core.Ipc;
-using VentilOS.Core.Machine;
 
 namespace VentilOS.App.ViewModels;
 
@@ -14,14 +13,13 @@ public enum Section { Home, Details, Settings }
 public sealed partial class WelcomeViewModel(ControlService service) : ObservableObject
 {
     public string Machine => Texts.Format("welcome.machine", Wording.MachineName(service.Machine));
-    public string About => Texts.Get(service.CanControl ? "welcome.can"
-        : service.Support.Reason == SupportReason.ReadOnlyVersion ? "welcome.version" : "welcome.cannot");
+    public string About => Texts.Get(service.CanControl ? "welcome.can" : "welcome.cannot");
     public string Title => Texts.Get(CanControl ? "welcome.title" : "welcome.title.read");
-    public string? SupportText => service.Support.Reason == SupportReason.ReadOnlyVersion ? null : Wording.Support(service.Support.Reason);
+    public string SupportText => Wording.Support(service.Support.Reason);
     public bool CanControl => service.CanControl;
     public bool CannotControl => !CanControl;
 
-    [RelayCommand] private void Allow() => service.CompleteSetup(allow: true);
+    [RelayCommand] private void Allow() => service.AskToControl();
     [RelayCommand] private void Look() => service.CompleteSetup(allow: false);
 }
 
@@ -41,6 +39,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         Page = page;
         service.Updated += Update;
         service.Restructured += Rebuild;
+        service.Refused += Explain;
         Rebuild();
     }
 
@@ -63,8 +62,16 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     public bool IsDetails { get => Page == Section.Details; set { if (value) Page = Section.Details; } }
     public bool IsSettings { get => Page == Section.Settings; set { if (value) Page = Section.Settings; } }
 
+    /// <summary>Por qué no se hizo lo último que se pidió.</summary>
+    [ObservableProperty] public partial string? Refusal { get; set; }
+
+    [RelayCommand] private void CloseRefusal() => Refusal = null;
+
+    private void Explain(CommandResult result) => Refusal = Wording.Refusal(result);
+
     partial void OnPageChanged(Section value)
     {
+        Refusal = null;
         Rebuild();
     }
 
@@ -83,14 +90,15 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
     {
         _service.Updated -= Update;
         _service.Restructured -= Rebuild;
+        _service.Refused -= Explain;
     }
 
     private void Rebuild()
     {
         var selected = (Content as DetailsViewModel)?.SelectedFan?.Id;
         // La bienvenida espera a conocer el equipo. Sin conexión, Inicio explica cómo activarla.
-        ShowNavigation = _service.Config.SetupCompleted || _service.Link != FeedStatus.Connected;
-        Content = !ShowNavigation ? new WelcomeViewModel(_service)
+        ShowNavigation = !_service.IsReviewing && (_service.Config.SetupCompleted || _service.Link != FeedStatus.Connected);
+        Content = _service.IsReviewing ? new ReviewViewModel(_service) : !ShowNavigation ? new WelcomeViewModel(_service)
             : Page switch
             {
                 Section.Details => new DetailsViewModel(_service, selected),

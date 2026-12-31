@@ -1,4 +1,5 @@
 using VentilOS.Core.Hardware;
+using VentilOS.Core.Ipc;
 using VentilOS.Core.Machine;
 
 namespace VentilOS.Simulator;
@@ -7,6 +8,9 @@ namespace VentilOS.Simulator;
 public sealed record SimulatedMachine(
     MachineIdentity Identity, IReadOnlyList<SensorDescriptor> Sensors, IReadOnlyList<FanDescriptor> Fans) : IMachineIdentitySource
 {
+    /// <summary>Cómo se controlaría. Solo las laptops del catálogo tienen que explicarlo.</summary>
+    public ControlMethod? Method { get; init; }
+
     public MachineIdentity Detect() => Identity;
 
     private static readonly SensorDescriptor[] CommonSensors =
@@ -38,7 +42,14 @@ public sealed record SimulatedMachine(
     public static SimulatedMachine Laptop { get; } = new(
         new("HP", "HP Laptop simulada", "Placa simulada", "SIM-1", FormFactor.Laptop),
         CommonSensors,
-        [new("cpu.fan", "Ventilador", FanKind.Fan, true, true, false, 25)]);
+        [new("cpu.fan", "Ventilador", FanKind.Fan, true, true, false, 25, NeedsTest: true)])
+    {
+        Method = new("Perfil simulado", "Simulador", "Simulador",
+        [
+            new("Registro 47", "88 a 48", "Velocidad del ventilador", "Escribe 255"),
+            new("Registro 34", "1", "El perfil no explica para qué sirve", "Escribe 0"),
+        ]),
+    };
 
     /// <summary>Laptop sin método de control conocido.</summary>
     public static SimulatedMachine LockedLaptop { get; } = new(

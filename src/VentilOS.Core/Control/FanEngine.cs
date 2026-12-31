@@ -33,6 +33,8 @@ public sealed class FanEngine : IDisposable
         public bool Stalled;
         public bool RpmUnknown;
 
+        public FanRun? Run;
+
         public double Floor => Descriptor.Kind == FanKind.Pump
             ? Math.Max(Descriptor.MinimumSafePercent, SafetyOptions.MinimumPumpPercent)
             : Descriptor.MinimumSafePercent;
@@ -45,13 +47,14 @@ public sealed class FanEngine : IDisposable
     private readonly Lock _gate = new();
     private readonly IHardwareProvider _hardware;
     private readonly TimeProvider _clock;
-    private readonly SafetyOptions _options;
+    private SafetyOptions _options;
     private readonly SensorHealthMonitor _health;
     private readonly SensorHistory _history = new();
     private readonly Dictionary<string, Fan> _fans;
     private readonly Dictionary<string, SensorHealth> _sensorHealth = [];
     private readonly Dictionary<string, double> _validTemperatures = [];
 
+    private readonly Dictionary<string, FanMeasurement> _measurements = [];
     private HardwareSnapshot? _snapshot;
     private DateTimeOffset? _lastTick;
     private bool _readFailed;
@@ -89,6 +92,7 @@ public sealed class FanEngine : IDisposable
         lock (_gate)
         {
             if (!_fans.TryGetValue(fanId, out var fan)) return CommandResult.UnknownFan;
+            fan.Run = null;
             Restore(fan);
             Assign(fan, AutomaticSetting.Instance);
             fan.ClearPending();
@@ -170,6 +174,57 @@ public sealed class FanEngine : IDisposable
         }
     }
 
+    public IReadOnlyDictionary<string, FanSetting> ConfirmedSettings()
+    {
+        lock (_gate) return _fans.ToDictionary(f => f.Key, f => f.Value.Confirmed ?? f.Value.Setting);
+    }
+
+    public void SetCriticalTemperature(double temperature)
+    {
+        lock (_gate) _options = _options with { CriticalTemperature = temperature };
+    }
+
+    /// <summary>Empieza una prueba. Se interrumpe sola si el equipo se calienta o falta un sensor.</summary>
+    public CommandResult StartRun(string fanId, FanRunKind kind)
+    {
+        lock (_gate)
+        {
+            if (_suspended) return CommandResult.Suspended;
+            var check = Validate(fanId, AutomaticSetting.Instance);
+            if (check != CommandResult.Accepted) return check;
+            var fan = _fans[fanId];
+            // Medir obliga a detener el ventilador, y una bomba no se detiene nunca.
+            if (kind == FanRunKind.Calibrate && (fan.Descriptor.Kind == FanKind.Pump || !fan.Descriptor.ReportsRpm)) return CommandResult.NotSupported;
+            if (_fans.Values.Any(f => f.Run is not null)) return CommandResult.NotSupported;
+            if (!IsCoolEnoughToTest()) return CommandResult.TooHot;
+            RevertPending(fan);
+            fan.Run = new FanRun(kind);
+            Raise(EngineEventCode.RunStarted, fanId);
+            return CommandResult.Accepted;
+        }
+    }
+
+    public CommandResult StopRun(string fanId)
+    {
+        lock (_gate)
+        {
+            if (!_fans.TryGetValue(fanId, out var fan)) return CommandResult.UnknownFan;
+            if (fan.Run is not null) Abort(fan);
+            return CommandResult.Accepted;
+        }
+    }
+
+    /// <summary>Entrega las mediciones terminadas, una sola vez.</summary>
+    public IReadOnlyDictionary<string, FanMeasurement> TakeMeasurements()
+    {
+        lock (_gate)
+        {
+            var taken = new Dictionary<string, FanMeasurement>(_measurements);
+            _measurements.Clear();
+            return taken;
+        }
+    }
+
     /// <summary>Ejecuta un ciclo completo. El servicio lo llama una vez por segundo.</summary>
     public EngineState Tick()
     {
@@ -203,6 +258,7 @@ public sealed class FanEngine : IDisposable
             _suspended = true;
             foreach (var fan in _fans.Values)
             {
+                fan.Run = null;
                 RevertPending(fan);
                 Restore(fan);
             }
@@ -240,7 +296,7 @@ public sealed class FanEngine : IDisposable
     {
         if (!_fans.TryGetValue(fanId, out var fan)) return CommandResult.UnknownFan;
         if (!fan.Descriptor.IsControllable) return CommandResult.ReadOnlyFan;
-        if (setting is CurveSetting curve && curve.Source.Inputs.Any(i =>
+        if (setting switch { CurveSetting c => c.Source, QuietSetting q => q.Source, _ => null } is { } source && source.Inputs.Any(i =>
                 !_hardware.Sensors.Any(s => s.Id == i.SensorId && s.Kind == SensorKind.Temperature)))
             return CommandResult.UnknownSensor;
         return fan.Enabled ? CommandResult.Accepted : CommandResult.ConsentRequired;
@@ -350,7 +406,14 @@ public sealed class FanEngine : IDisposable
 
         if (_critical)
         {
+            if (fan.Run is not null) Abort(fan);
             Write(fan, 100, now);
+            return;
+        }
+
+        if (fan.Run is { } run)
+        {
+            Test(fan, run, now, elapsed);
             return;
         }
 
@@ -361,7 +424,7 @@ public sealed class FanEngine : IDisposable
             return;
         }
 
-        var target = ComputeTarget(fan);
+        var target = ComputeTarget(fan, elapsed);
         if (!UpdateSafeMode(fan, target is not null, now))
         {
             Restore(fan);
@@ -386,15 +449,50 @@ public sealed class FanEngine : IDisposable
         Write(fan, next, now);
     }
 
+    private void Test(Fan fan, FanRun run, DateTimeOffset now, TimeSpan elapsed)
+    {
+        if (!IsCoolEnoughToTest())
+        {
+            Abort(fan);
+            return;
+        }
+
+        var rpm = _snapshot?.Fans.GetValueOrDefault(fan.Descriptor.Id)?.Rpm;
+        Write(fan, run.Advance(elapsed, rpm), now);
+        if (!run.IsFinished) return;
+        fan.Run = null;
+        if (run.Result is { } result) _measurements[fan.Descriptor.Id] = result;
+        Raise(EngineEventCode.RunFinished, fan.Descriptor.Id);
+    }
+
+    private void Abort(Fan fan)
+    {
+        fan.Run = null;
+        Raise(EngineEventCode.RunAborted, fan.Descriptor.Id);
+        Restore(fan);
+    }
+
+    private bool IsCoolEnoughToTest() => HasProcessorTemperature() && _hardware.Sensors
+        .Where(s => IsGuard(s) && _validTemperatures.ContainsKey(s.Id)).All(s => _validTemperatures[s.Id] < _options.RunLimit);
+
     /// <summary>Null cuando faltan datos fiables para decidir.</summary>
-    private double? ComputeTarget(Fan fan)
+    private double? ComputeTarget(Fan fan, TimeSpan elapsed)
     {
         // Sin temperatura del procesador no se puede vigilar el límite crítico, ni siquiera a velocidad fija.
         if (!HasProcessorTemperature()) return null;
         if (fan.Setting is FixedSetting manual) return manual.Percent;
 
+        double? Mix(SensorMix source) => source.Evaluate(id => _validTemperatures.TryGetValue(id, out var t) ? t : null);
+        if (fan.Setting is QuietSetting quiet)
+        {
+            if (Mix(quiet.Source) is not { } now) return null;
+            var current = fan.Commanded ?? _snapshot?.Fans.GetValueOrDefault(fan.Descriptor.Id)?.Percent;
+            // Sin saber a cuánto gira, se parte de una velocidad media y desde ahí se baja.
+            return quiet.Next(current is { } c && double.IsFinite(c) ? c : 60, now, elapsed);
+        }
+
         var curve = (CurveSetting)fan.Setting;
-        var mixed = curve.Source.Evaluate(id => _validTemperatures.TryGetValue(id, out var t) ? t : null);
+        var mixed = Mix(curve.Source);
         return mixed is { } temperature ? curve.Curve.Evaluate(fan.Hysteresis!.Apply(temperature)) : null;
     }
 
@@ -422,7 +520,7 @@ public sealed class FanEngine : IDisposable
     private void CheckRotation(Fan fan, DateTimeOffset now)
     {
         // Con el firmware al mando, 0 RPM puede ser normal en equipos que detienen el ventilador en reposo.
-        if (!fan.Descriptor.ReportsRpm || !fan.Owned || fan.Commanded is null || _snapshot is null)
+        if (fan.Run is not null || !fan.Descriptor.ReportsRpm || !fan.Owned || fan.Commanded is null || _snapshot is null)
         {
             fan.ClearStall();
             return;
@@ -511,7 +609,8 @@ public sealed class FanEngine : IDisposable
             return new FanStatus(
                 f.Descriptor, f.Descriptor.ReportsRpm ? reading?.Rpm : null, reading?.Percent,
                 f.Commanded, StateOf(f), f.Stalled,
-                f.ConfirmBy is { } limit ? TimeSpan.FromTicks(Math.Max(0, (limit - now).Ticks)) : null);
+                f.ConfirmBy is { } limit ? TimeSpan.FromTicks(Math.Max(0, (limit - now).Ticks)) : null,
+                f.Run is { } run ? new FanRunStatus(run.Kind, run.Progress) : null);
         })],
         _critical, _suspended);
 
