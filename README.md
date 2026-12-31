@@ -1,56 +1,82 @@
 # VentilOS
 
-Control de ventiladores para Windows 10 y 11, gratuito y de código abierto. **En desarrollo: ya lee sensores reales, pero todavía no controla ventiladores.**
+Muestra las temperaturas y las RPM de tu computadora con Windows 10 u 11, y te deja elegir cuánto ruido hace el ventilador. Es gratuito y de código abierto.
 
-Consulta [PLAN-FASE-1.md](PLAN-FASE-1.md) para ver los hallazgos, la seguridad y las fases.
+> **Beta, sin probar en hardware real.** Se ha comprobado con equipos simulados y en una máquina virtual de Windows. Nadie ha confirmado todavía el control de un ventilador de verdad. Úsalo bajo tu responsabilidad.
 
-## Estructura
+## Qué hace
 
-| Carpeta | Contenido |
-|---|---|
-| `src/VentilOS.Core` | Curvas, perfiles, seguridad, reconocimiento del equipo y configuración |
-| `src/VentilOS.App` | Interfaz (Avalonia), en español e inglés |
-| `src/VentilOS.Service` | Servicio de Windows que lee los sensores. Es lo único que corre con privilegios |
-| `src/VentilOS.Windows` | Lectura de sensores, modelo del equipo e instalación del servicio |
-| `src/VentilOS.Simulator` | Equipos, temperaturas y fallos falsos |
-| `tests/VentilOS.Tests` | Pruebas del núcleo |
-| `tests/VentilOS.App.Tests` | Pruebas de la interfaz, sin pantalla |
-| `tools/paquete` | Crea el paquete de prueba para Windows |
-| `tools/VentilOS.Demo` | Demostración en consola con datos simulados |
+- Temperaturas del procesador, la gráfica, los discos y, si el módulo trae sensor, la RAM.
+- RPM de cada ventilador. Si el equipo solo informa porcentaje, muestra el porcentaje.
+- Cinco velocidades: Automático, Silencio, Normal, Fuerte y Máximo. En Detalles hay curvas, velocidad fija y "lo más silencioso sin pasar de X grados".
+- Historial, prueba de calor para comparar antes y después de limpiar la computadora, avisos, y cambios automáticos por programa, horario o batería.
+
+## En qué computadoras
+
+El programa reconoce la marca y el modelo al instalarse y dice qué se puede hacer.
+
+- **Laptops:** solo controla el modelo exacto que esté en el catálogo. Un modelo parecido no basta. Lista en [docs/COMPATIBILIDAD.md](docs/COMPATIBILIDAD.md).
+- **PC de escritorio:** depende del chip de la placa.
+- **Las demás:** temperaturas y RPM, sin control.
+
+Para leer el procesador y controlar ventiladores hace falta [PawnIO](https://pawnio.eu), que se instala aparte desde su página oficial.
+
+## Qué protege tu computadora
+
+- Empieza solo leyendo. El control se activa por ventilador, y en laptops te muestra antes qué escribirá, de dónde salió ese dato y cómo se deshace.
+- Si el procesador o la gráfica llegan al límite, los ventiladores suben al 100 %, elijas lo que elijas.
+- Si falla un sensor o se cierra el programa, el ventilador vuelve a automático. Un segundo proceso vigila que el servicio siga vivo.
+- Un cambio manual se deshace a los 15 segundos si no lo confirmas.
+- Nunca toca el BIOS ni el firmware.
+
+**Lo que no puede evitar:** si Windows se congela por completo, el ventilador puede quedarse en su última velocidad hasta reiniciar. En algunas placas de PC, un cierre inesperado deja el ventilador al 100 % hasta reiniciar.
+
+## Instalar
+
+Todavía no hay versiones publicadas. El instalador no tiene firma digital de pago, así que Windows puede decir que no reconoce al autor. No desactives el antivirus ni agregues exclusiones: si lo bloquea, no lo instales y avisa.
+
+## Privacidad
+
+No hay telemetría. Una vez al día consulta en GitHub si hay una versión nueva, y se puede apagar en Ajustes. "Compartir en GitHub" copia el informe para que tú lo pegues, lo revises y decidas si lo envías.
+
+## Consola
+
+```text
+ventilos estado
+ventilos estado --json
+ventilos equipo
+ventilos perfil silencio
+```
+
+Está en la carpeta de instalación y respeta los permisos que diste en el programa.
 
 ## Desarrollo
 
-Requiere el SDK de .NET 10.
+Requiere el SDK de .NET 10. Fuera de Windows, o con `--simulador`, usa equipos simulados.
 
 ```bash
-dotnet test
+dotnet test VentilOS.slnx
 ```
 
 ```bash
 dotnet run --project src/VentilOS.App
 ```
 
-```bash
-dotnet run --project tools/VentilOS.Demo
-```
+| Carpeta | Contenido |
+|---|---|
+| `src/VentilOS.Core` | Curvas, seguridad, catálogo de laptops, protocolo y configuración |
+| `src/VentilOS.App` | Interfaz (Avalonia), en español e inglés |
+| `src/VentilOS.Service` | Servicio de Windows. Es lo único que corre con privilegios |
+| `src/VentilOS.Windows` | Sensores, ventiladores y modelo del equipo |
+| `src/VentilOS.Cli` | Órdenes de consola |
+| `src/VentilOS.Simulator` | Equipos, temperaturas y fallos simulados |
+| `tools/VentilOS.Catalogo` | Convierte los perfiles de laptops y firma versiones |
+| `tools/paquete` | Instalador y su prueba en Windows |
 
-En Mac, o con `--simulador` en Windows, la aplicación usa equipos simulados; la barra inferior permite cambiar de equipo y provocar fallos. En Windows lee el equipo real. Esa parte está **sin probar en Windows y en hardware real**.
+Más detalles: [complementos](docs/COMPLEMENTOS.md), [cómo publicar](docs/PUBLICAR.md) y [plan original](PLAN-FASE-1.md).
 
-Para crear el paquete de Windows en `artifacts/`:
+## Licencia y créditos
 
-```bash
-./tools/paquete/crear.sh
-```
+GPL-3.0. Consulta [LICENSE](LICENSE).
 
-## Cómo se lee el equipo
-
-- El servicio envía las lecturas a la aplicación por un canal local de un solo sentido. No acepta ninguna orden.
-- Su código no contiene llamadas para cambiar un ventilador, y una prueba lo comprueba en el archivo compilado.
-- La temperatura del procesador necesita [PawnIO](https://pawnio.eu), que se instala aparte. Otra prueba falla si alguna dependencia trae un driver propio.
-- Las RPM de las laptops HP salen de la información que publica su propio firmware (WMI). Muchos modelos de consumo no la ofrecen.
-
-Para guardar capturas de cada pantalla, define `VENTILOS_SHOTS` con una carpeta existente antes de `dotnet test`.
-
-## Licencia
-
-GPL-3.0. Consulta [LICENSE](LICENSE). La fuente Figtree se incluye con su licencia [OFL-1.1](src/VentilOS.App/Assets/Fonts/OFL.txt).
+Los perfiles de laptops vienen de [NBFC-Linux](https://github.com/nbfc-linux/nbfc-linux) y de NoteBook FanControl, de Stefan Hirschmann y colaboradores, también GPL-3.0. Cada perfil conserva el nombre de su autor. Los sensores se leen con [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor). La lista completa está en [LICENCIAS.txt](tools/paquete/LICENCIAS.txt).

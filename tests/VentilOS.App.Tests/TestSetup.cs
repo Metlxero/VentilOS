@@ -20,6 +20,12 @@ public static class TestSetup
         .UseSkia().UseHarfBuzz().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 }
 
+public sealed class FakeDesktop : IDesktop
+{
+    public VentilOS.Core.Automation.Surroundings Now { get; set; } = new(new HashSet<string>(), null, new TimeOnly(12, 0));
+    public VentilOS.Core.Automation.Surroundings Look(bool withPrograms) => Now;
+}
+
 /// <summary>La aplicación completa en una ventana sin pantalla.</summary>
 public sealed class Stage : IDisposable
 {
@@ -50,7 +56,8 @@ public sealed class Stage : IDisposable
 
     private (ShellViewModel, Window) Open(int width, int height)
     {
-        var shell = new ShellViewModel(Service, _ => { }, _ => { });
+        Companion = new Companion(Service, _folder, Desktop);
+        var shell = new ShellViewModel(Service, _ => { }, _ => { }, Companion);
         var window = new MainWindow { Width = width, Height = height, Content = new ShellView(), DataContext = shell };
         window.Show();
         Settle();
@@ -58,6 +65,8 @@ public sealed class Stage : IDisposable
     }
 
     public ControlService Service { get; }
+    public Companion Companion { get; private set; } = null!;
+    public FakeDesktop Desktop { get; } = new();
     public ShellViewModel Shell { get; }
     public Window Window { get; }
 
@@ -104,6 +113,7 @@ public sealed class Stage : IDisposable
     {
         Window.Close();
         Shell.Dispose();
+        Companion.Dispose();
         Service.Dispose();
         Directory.Delete(_folder, recursive: true);
     }

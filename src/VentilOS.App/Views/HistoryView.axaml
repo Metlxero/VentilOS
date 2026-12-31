@@ -1,0 +1,56 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:VentilOS.App.ViewModels" xmlns:s="using:VentilOS.App.Services" xmlns:c="using:VentilOS.App.Controls"
+             x:Class="VentilOS.App.Views.HistoryView" x:DataType="vm:HistoryViewModel">
+  <UserControl.DataTemplates>
+    <DataTemplate DataType="vm:HistoryPanel">
+      <Border Classes="card" IsVisible="{Binding HasChoices}">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" DisplayMemberBinding="{Binding Name}" MinWidth="240" MaxWidth="420" HorizontalAlignment="Left"
+                      AutomationProperties.Name="{s:T history.choose}"/>
+            <TextBlock Grid.Column="1" Classes="muted number" Text="{Binding Summary}" VerticalAlignment="Center"/>
+          </Grid>
+          <c:LineChart Height="200" Data="{Binding Data}" AutomationProperties.Name="{Binding Selected.Name, FallbackValue='–'}"/>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+  <ScrollViewer>
+    <StackPanel MaxWidth="920" Margin="32,8,32,32" Spacing="24">
+      <WrapPanel ItemSpacing="12" LineSpacing="8">
+        <ComboBox ItemsSource="{Binding Ranges}" SelectedItem="{Binding Range}" DisplayMemberBinding="{Binding Name}" MinWidth="200" AutomationProperties.Name="{s:T history.range}"/>
+        <Button Content="{s:T history.csv}" Click="SaveCsv"/>
+        <TextBlock Classes="soft" Text="{Binding Message}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+      </WrapPanel>
+
+      <ContentControl Content="{Binding Temperatures}" HorizontalContentAlignment="Stretch"/>
+      <ContentControl Content="{Binding Fans}" HorizontalContentAlignment="Stretch"/>
+      <TextBlock Classes="muted" Text="{s:T history.about}"/>
+
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="section" Text="{s:T test.thermal.title}"/>
+          <TextBlock Classes="soft" Text="{s:T test.thermal.body}"/>
+          <Button Classes="primary" Content="{s:T test.thermal.start}" Command="{Binding StartCommand}" IsVisible="{Binding IsIdle}"/>
+          <StackPanel Spacing="8" IsVisible="{Binding IsTesting}">
+            <TextBlock Text="{Binding TestStatus}" AutomationProperties.LiveSetting="Polite"/>
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+              <ProgressBar Value="{Binding Progress}" VerticalAlignment="Center" AutomationProperties.Name="{s:T test.thermal.title}"/>
+              <Button Grid.Column="1" Content="{s:T details.stop}" Command="{Binding StopCommand}"/>
+            </Grid>
+          </StackPanel>
+          <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" Foreground="{DynamicResource Hot}" IsVisible="{Binding Problem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+          <StackPanel Spacing="12" Margin="0,8,0,0" IsVisible="{Binding Result, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Text="{Binding Result}" TextWrapping="Wrap" FontWeight="Medium"/>
+            <c:LineChart Height="200" Data="{Binding Comparison}" AutomationProperties.Name="{s:T test.thermal.title}"/>
+            <ItemsControl ItemsSource="{Binding Hints}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Classes="soft" Text="{Binding}"/></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="muted" Text="{s:T hint.about}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

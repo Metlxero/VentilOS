@@ -8,6 +8,7 @@
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4">
           <RadioButton Classes="nav" Content="{s:T nav.home}" IsChecked="{Binding IsHome}"/>
           <RadioButton Classes="nav" Content="{s:T nav.details}" IsChecked="{Binding IsDetails}"/>
+          <RadioButton Classes="nav" Content="{s:T nav.history}" IsChecked="{Binding IsHistory}"/>
           <RadioButton Classes="nav" Content="{s:T nav.settings}" IsChecked="{Binding IsSettings}"/>
         </StackPanel>
       </Grid>

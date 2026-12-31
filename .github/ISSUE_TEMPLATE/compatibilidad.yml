@@ -1,0 +1,33 @@
+name: Compatibilidad de un equipo
+description: Cuenta cómo funciona VentilOS en tu computadora
+labels: [compatibilidad]
+body:
+  - type: markdown
+    attributes:
+      value: Lo que escribas aquí es público. Revisa el informe y borra lo que no quieras compartir.
+  - type: textarea
+    id: informe
+    attributes:
+      label: Informe
+      description: Pulsa "Compartir en GitHub" en Ajustes y pégalo aquí.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: control
+    attributes:
+      label: ¿El ventilador obedeció?
+      options: [No lo probé, Sí, Solo a veces, No]
+    validations:
+      required: true
+  - type: dropdown
+    id: automatico
+    attributes:
+      label: Al volver a Automático, ¿el ventilador se comportó como siempre?
+      options: [No lo probé, Sí, No]
+    validations:
+      required: true
+  - type: textarea
+    id: notas
+    attributes:
+      label: Algo más

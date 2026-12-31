@@ -73,6 +73,9 @@ public sealed class ConfigStore(string path)
         if (config.CustomProfiles.Any(p => p is null || string.IsNullOrWhiteSpace(p.Id) || p.Fans is null || p.Fans.Values.Any(f => f is null))
             || config.CustomProfiles.DistinctBy(p => p.Id).Count() != config.CustomProfiles.Count)
             throw new InvalidDataException("Hay perfiles inválidos o repetidos.");
+        if (config.Rules.Any(r => r is null || string.IsNullOrWhiteSpace(r.Id) || string.IsNullOrWhiteSpace(r.ProfileId))
+            || config.ThermalResults.Any(r => r?.Temperatures is null or { Count: 0 }))
+            throw new InvalidDataException("Hay reglas o pruebas inválidas.");
         return config;
     }
 

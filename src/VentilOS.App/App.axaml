@@ -68,6 +68,7 @@
     <DataTemplate DataType="vm:ReviewViewModel"><v:ReviewView/></DataTemplate>
     <DataTemplate DataType="vm:HomeViewModel"><v:HomeView/></DataTemplate>
     <DataTemplate DataType="vm:DetailsViewModel"><v:DetailsView/></DataTemplate>
+    <DataTemplate DataType="vm:HistoryViewModel"><v:HistoryView/></DataTemplate>
     <DataTemplate DataType="vm:SettingsViewModel"><v:SettingsView/></DataTemplate>
   </Application.DataTemplates>
 
@@ -176,6 +177,13 @@
       <Setter Property="Well" Value="{DynamicResource DialWell}"/>
       <Setter Property="Wire" Value="{DynamicResource DialWire}"/>
       <Setter Property="Rim" Value="{DynamicResource DialRim}"/>
+    </Style>
+    <Style Selector="c|LineChart">
+      <Setter Property="Line" Value="{DynamicResource Accent}"/>
+      <Setter Property="Grid" Value="{DynamicResource Hairline}"/>
+      <Setter Property="Label" Value="{DynamicResource TextMuted}"/>
+      <Setter Property="Ink" Value="{DynamicResource Text}"/>
+      <Setter Property="Surface" Value="{DynamicResource Card}"/>
     </Style>
     <Style Selector="c|CurveEditor">
       <Setter Property="Line" Value="{DynamicResource Accent}"/>

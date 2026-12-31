@@ -14,15 +14,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly Action<string>? _changeLanguage;
     private readonly Action<ThemePreference>? _changeTheme;
 
-    public SettingsViewModel(ControlService service, Action<string> changeLanguage, Action<ThemePreference> changeTheme)
+    public SettingsViewModel(ControlService service, Companion companion, Action<string> changeLanguage, Action<ThemePreference> changeTheme)
     {
         _service = service;
+        Automation = new AutomationViewModel(service, companion);
         var config = service.Config;
         Theme = Themes.First(t => t.Value == config.Theme);
         Language = Languages.First(l => l.Value == (Texts.IsEnglish ? "en" : "es"));
         ReduceMotion = config.ReduceMotion;
         KeepInTray = config.KeepInTray;
         CheckUpdates = config.CheckUpdates;
+        ShowOverlay = config.ShowOverlay;
+        UseHotkeys = config.UseHotkeys;
+        UseAlert = config.AlertTemperature is not null;
+        Alert = (decimal)(config.AlertTemperature ?? UsualAlert);
         Critical = (decimal)new SafetyOptions { CriticalTemperature = config.CriticalTemperature }.CriticalTemperature;
         IsWindows = service.Setup is not null;
         StartsWithWindows = service.Setup?.StartsWithWindows ?? false;
@@ -59,6 +64,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] public partial Choice<string> Language { get; set; }
     [ObservableProperty] public partial bool ReduceMotion { get; set; }
     [ObservableProperty] public partial bool KeepInTray { get; set; }
+    private const double UsualAlert = 85;
+    public AutomationViewModel Automation { get; }
+    public static string IssuePage => Core.AppInfo.Repository + "/issues/new?template=compatibilidad.yml";
+    [ObservableProperty] public partial bool ShowOverlay { get; set; }
+    [ObservableProperty] public partial bool UseHotkeys { get; set; }
+    [ObservableProperty] public partial bool UseAlert { get; set; }
+    [ObservableProperty] public partial decimal? Alert { get; set; }
     [ObservableProperty] public partial bool CheckUpdates { get; set; }
     public string VersionText => Texts.Format("settings.version", Updater.CurrentVersion);
     /// <summary>Opciones que solo existen con el programa real en Windows.</summary>
@@ -84,6 +96,14 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnReduceMotionChanged(bool value) => Save(c => c with { ReduceMotion = value });
     partial void OnCheckUpdatesChanged(bool value) => Save(c => c with { CheckUpdates = value });
+    partial void OnShowOverlayChanged(bool value) => Save(c => c with { ShowOverlay = value });
+    partial void OnUseHotkeysChanged(bool value) => Save(c => c with { UseHotkeys = value });
+    partial void OnUseAlertChanged(bool value) => Save(c => c with { AlertTemperature = value ? (double)(Alert ?? (decimal)UsualAlert) : null });
+    partial void OnAlertChanged(decimal? value)
+    {
+        if (UseAlert && value is { } degrees) Save(c => c with { AlertTemperature = (double)degrees });
+    }
+
     partial void OnKeepInTrayChanged(bool value) => Save(c => c with { KeepInTray = value });
 
     partial void OnStartsWithWindowsChanged(bool value)
