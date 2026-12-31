@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using VentilOS.Core.Configuration;
 using VentilOS.Core.Control;
 using VentilOS.Core.Ipc;
+using VentilOS.Core.Laptops;
 using VentilOS.Core.Machine;
 using VentilOS.Windows;
 
@@ -16,7 +17,9 @@ public sealed class FanWorker(ILogger<FanWorker> log) : BackgroundService
     public static readonly string Version = typeof(FanWorker).Assembly.GetName().Version?.ToString(3) ?? "?";
 
     private readonly PlanStore _store = new(ServiceSetup.PlanPath);
+    private readonly CatalogStore _catalogs = new(ServiceSetup.CatalogPath);
     private readonly Lock _gate = new();
+    private WindowsHardware? _hardware;
     private ControlSession? _session;
     private FeedServer? _server;
     private bool _suspended;
@@ -50,9 +53,8 @@ public sealed class FanWorker(ILogger<FanWorker> log) : BackgroundService
         await Task.Yield();
         using var watchdog = new Watchdog.Link();
         var plan = _store.Load();
-        using var hardware = new WindowsHardware(Version, plan.ControlledFans, watchdog.Ensure);
+        using var hardware = _hardware = new WindowsHardware(Version, plan.ControlledFans, _catalogs.Load(), watchdog.Ensure);
         hardware.Detecting += watchdog.Detecting;
-        plan = plan.ForMachine(hardware.Machine.Fingerprint);
         HardwareReport? sent = null;
         var failing = false;
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
@@ -70,7 +72,9 @@ public sealed class FanWorker(ILogger<FanWorker> log) : BackgroundService
                     {
                         if (restructured || _session is null)
                         {
-                            plan = _session?.Plan ?? plan;
+                            var key = hardware.PlanKey;
+                            // Sin PawnIO, o con el chip ocupado, no hay perfil: los permisos guardados esperan sin borrarse.
+                            plan = (_session?.Plan is { } current && current.MachineFingerprint == key ? current : _store.Load()).ForMachine(key);
                             _session?.Dispose();
                             _session = new ControlSession(hardware, TimeProvider.System,
                                 hardware.Report!.Support.Level == SupportLevel.ControlAvailable, plan, _store.Save);
@@ -113,7 +117,14 @@ public sealed class FanWorker(ILogger<FanWorker> log) : BackgroundService
     {
         lock (_gate)
         {
-            if (_session is null) return CommandResult.NotSupported;
+            if (_session is null || _hardware is null) return CommandResult.NotSupported;
+            if (command is UseCatalog update)
+            {
+                if (_catalogs.Accept(update.Catalog, update.Signature, _hardware.CatalogVersion) is not { } catalog) return CommandResult.NotSupported;
+                _hardware.UseCatalog(catalog);
+                return CommandResult.Accepted;
+            }
+
             var result = _session.Execute(command);
             _server!.Publish(_session.State());
             return result;

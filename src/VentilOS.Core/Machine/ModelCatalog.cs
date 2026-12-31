@@ -5,7 +5,11 @@ public enum ProfileTrust { Untested, Community, Verified }
 /// <param name="CanRestore">El perfil indica cómo devolver el control al firmware en todos sus ventiladores.</param>
 /// <param name="NeedsReview">El importador encontró datos contradictorios.</param>
 public sealed record CatalogEntry(
-    string Model, string Author, string Source, ProfileTrust Trust, bool CanRestore, bool NeedsReview = false);
+    string Model, string Author, string Source, ProfileTrust Trust, bool CanRestore, bool NeedsReview = false)
+{
+    /// <summary>Otros nombres del mismo equipo en el BIOS.</summary>
+    public IReadOnlyList<string> Names { get; init; } = [];
+}
 
 public enum SupportLevel
 {
@@ -42,7 +46,9 @@ public sealed class ModelCatalog(IEnumerable<CatalogEntry> entries)
         "", "SYSTEM PRODUCT NAME", "TO BE FILLED BY O.E.M.", "DEFAULT STRING", "NOT APPLICABLE", "NONE", "O.E.M.",
     ];
 
-    private readonly ILookup<string, CatalogEntry> _entries = entries.ToLookup(e => ModelName.Normalize(e.Model));
+    private readonly ILookup<string, CatalogEntry> _entries = entries
+        .SelectMany(e => e.Names.Append(e.Model).Select(ModelName.Normalize).Distinct().Select(name => (Name: name, Entry: e)))
+        .ToLookup(x => x.Name, x => x.Entry);
 
     /// <param name="hasDesktopController">La placa expone al menos un ventilador controlable.</param>
     /// <param name="hasVendorMethod">Se comprobó en este equipo un método propio del fabricante.</param>
@@ -62,7 +68,7 @@ public sealed class ModelCatalog(IEnumerable<CatalogEntry> entries)
 
         // Algunos BIOS omiten la marca en el modelo y el catálogo la incluye.
         var withVendor = $"{Vendors.Normalize(machine.Manufacturer)} {model}";
-        var matches = _entries[model].Concat(model == withVendor ? [] : _entries[withVendor]).ToArray();
+        var matches = _entries[model].Concat(_entries[withVendor]).Distinct().Where(e => IsFrom(machine, e)).ToArray();
 
         return matches switch
         {
@@ -72,6 +78,13 @@ public sealed class ModelCatalog(IEnumerable<CatalogEntry> entries)
             [var p] => Report(SupportLevel.ControlAvailable, SupportReason.ExactProfile, p),
             _ => Report(SupportLevel.ReadOnly, SupportReason.AmbiguousProfile, similar: [.. matches.Select(m => m.Model)]),
         };
+    }
+
+    /// <summary>Varias marcas usan el mismo código, como AOA110. El nombre del catálogo empieza por la marca.</summary>
+    private static bool IsFrom(MachineIdentity machine, CatalogEntry entry)
+    {
+        var vendor = Vendors.Normalize(machine.Manufacturer);
+        return vendor.Length == 0 || ModelName.Normalize(entry.Model).StartsWith(vendor + " ", StringComparison.Ordinal);
     }
 
     private string[] FindSimilar(string model, string withVendor)

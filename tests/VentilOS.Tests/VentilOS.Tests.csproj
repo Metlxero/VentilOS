@@ -19,6 +19,7 @@
     <ProjectReference Include="..\..\src\VentilOS.Core\VentilOS.Core.csproj" />
     <ProjectReference Include="..\..\src\VentilOS.Simulator\VentilOS.Simulator.csproj" />
     <ProjectReference Include="..\..\src\VentilOS.Service\VentilOS.Service.csproj" />
+    <ProjectReference Include="..\..\tools\VentilOS.Catalogo\VentilOS.Catalogo.csproj" />
   </ItemGroup>
 
 </Project>

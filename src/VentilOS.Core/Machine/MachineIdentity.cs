@@ -32,10 +32,18 @@ public static class ModelName
 
 public static class Vendors
 {
+    private static readonly (string Prefix, string Name)[] Known =
+    [
+        ("ASUS", "ASUS"), ("DELL", "DELL"), ("MICRO-STAR", "MSI"), ("ACER", "ACER"), ("LENOVO", "LENOVO"), ("SONY", "SONY"), ("TOSHIBA", "TOSHIBA"),
+        ("FUJITSU", "FUJITSU"), ("GIGABYTE", "GIGABYTE"), ("MEDION", "MEDION"), ("PACKARD BELL", "PACKARD BELL"), ("GATEWAY", "GATEWAY"), ("TIMI", "XIAOMI"),
+    ];
+
     public static string Normalize(string? value)
     {
         var name = ModelName.Normalize(value);
-        return name is "HEWLETT-PACKARD" or "HP INC." or "HP" ? "HP" : name;
+        if (name is "HEWLETT-PACKARD" or "HP INC." or "HP") return "HP";
+        // El BIOS añade la razón social: "ASUSTeK COMPUTER INC.", "Dell Inc.", "Micro-Star International Co., Ltd.".
+        return Known.FirstOrDefault(k => name.StartsWith(k.Prefix, StringComparison.Ordinal)).Name ?? name;
     }
 }
 

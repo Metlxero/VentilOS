@@ -2,6 +2,7 @@ using LibreHardwareMonitor.Hardware;
 using System.Runtime.Versioning;
 using VentilOS.Core.Hardware;
 using VentilOS.Core.Ipc;
+using VentilOS.Core.Laptops;
 using VentilOS.Core.Machine;
 using VentilOS.Core.Safety;
 
@@ -22,7 +23,8 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
     private static readonly TimeSpan ConflictsEvery = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan StorageLimit = TimeSpan.FromMinutes(2);
     /// <summary>Sin medir el ventilador, una velocidad que casi cualquiera mantiene girando.</summary>
-    private const double BoardFloor = 30;
+    private static readonly TimeSpan IdentifyAgain = TimeSpan.FromSeconds(30);
+    private const double BoardFloor = 30, LaptopFloor = 25;
 
     private readonly Lock _gate = new();
     private readonly TimeProvider _clock;
@@ -30,6 +32,12 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
     private readonly BoardFans _board = new(isGpu: false), _gpu = new(isGpu: true);
     private readonly GuardedFans _guard;
     private readonly bool _isHp;
+    private LaptopCatalog _catalog;
+    private EcBus? _bus;
+    private EcFans? _laptop;
+    private SupportReport _support = null!;
+    private bool _identified;
+    private DateTimeOffset _nextTry;
     private readonly HashSet<string> _seenSpinning = [];
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _errors = [];
 
@@ -49,17 +57,32 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
 
     /// <param name="known">Ventiladores que ya se controlaban: se muestran aunque ahora estén detenidos.</param>
     /// <param name="beforeWrite">Se llama antes de cada cambio. Si falla, el cambio no se hace.</param>
-    public WindowsHardware(string version, IEnumerable<string> known, Action? beforeWrite = null, TimeProvider? clock = null)
+    public WindowsHardware(string version, IEnumerable<string> known, LaptopCatalog catalog, Action? beforeWrite = null, TimeProvider? clock = null)
     {
-        (_version, _clock) = (version, clock ?? TimeProvider.System);
+        (_version, _clock, _catalog) = (version, clock ?? TimeProvider.System, catalog);
         _seenSpinning.UnionWith(known);
         Machine = new WindowsMachine().Detect();
         _isHp = Vendors.Normalize(Machine.Manufacturer) == "HP";
-        _guard = new GuardedFans(id => _board.Has(id) ? _board : _gpu.Has(id) ? _gpu : null, new OwnershipLog(), beforeWrite);
+        _guard = new GuardedFans(id => _laptop?.Has(id) == true ? _laptop : _board.Has(id) ? _board : _gpu.Has(id) ? _gpu : null, new OwnershipLog(), beforeWrite);
     }
 
     public string Name => "Windows";
     public MachineIdentity Machine { get; }
+
+    /// <summary>Identifica el equipo y lo que se escribiría en él. Si cambia, los permisos anteriores no valen.</summary>
+    public string PlanKey => _laptop is null ? Machine.Fingerprint : $"{Machine.Fingerprint}-{LaptopCatalog.KeyOf(_laptop.Profile)}";
+
+    public int CatalogVersion => _catalog.Version;
+
+    /// <summary>Usa un catálogo más nuevo desde la próxima lectura.</summary>
+    public void UseCatalog(LaptopCatalog catalog)
+    {
+        lock (_gate)
+        {
+            ReleaseOwned();
+            (_catalog, _identified, _nextTry) = (catalog, false, default);
+        }
+    }
     public HardwareReport? Report { get; private set; }
     public IReadOnlyList<SensorDescriptor> Sensors { get; private set; } = [];
     public IReadOnlyList<FanDescriptor> Fans { get; private set; } = [];
@@ -122,6 +145,10 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         foreach (var item in hardware) Update(item);
         UpdateStorage(hardware, now);
         ReadHp(now);
+        // Con otro perfil, o el mismo recién abierto, el control empieza de cero y los permisos se comparan otra vez.
+        var identified = !_identified && now >= _nextTry;
+        if (identified) Identify(now);
+        PollLaptop(now);
 
         var live = hardware.SelectMany(h => h.Sensors.Select(s => (Raw: Describe(h, s), Sensor: s))).ToArray();
         var byId = live.GroupBy(l => l.Raw.Id).ToDictionary(g => g.Key, g => g.First().Sensor);
@@ -170,7 +197,9 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
                 readings[sensor.Id] = new SensorReading(value, _hpReceived);
             }
 
-            foreach (var (fan, rpm) in HpSensors.Fans(rows))
+            var reported = HpSensors.Fans(rows);
+            // Si hay tantos ventiladores en el perfil como en WMI, son los mismos y ya se muestran abajo.
+            foreach (var (fan, rpm) in reported.Count == _laptop?.Profile.Fans.Count ? [] : reported)
             {
                 fans.Add(fan);
                 // Si WMI deja de responder, la última velocidad ya no vale.
@@ -178,13 +207,15 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
             }
         }
 
-        var support = new ModelCatalog([]).Evaluate(Machine, hasDesktopController: board.Count + gpu.Count > 0);
+        AddLaptopFans(fans, speeds, now);
+        var support = _support.Reason is SupportReason.NoDesktopController && board.Count + gpu.Count > 0
+            ? _support with { Level = SupportLevel.ControlAvailable, Reason = SupportReason.DesktopController } : _support;
         if (now - _conflictsChecked > ConflictsEvery) (_conflicts, _conflictsChecked) = (Conflicts.Find(), now);
-        var structure = Report is null || !sensors.SequenceEqual(Sensors) || !fans.SequenceEqual(Fans) || Report.DriverInstalled != _driver is not null;
+        var structure = identified || Report is null || !sensors.SequenceEqual(Sensors) || !fans.SequenceEqual(Fans) || Report.DriverInstalled != _driver is not null || Report.Support != support;
         (Sensors, Fans, _snapshot) = (sensors, fans, new HardwareSnapshot(now, readings, speeds));
         if (structure) _guard.Recover();
         if (structure || Report!.NeedsRestart != _guard.NeedsRestart || !Report.Conflicts.SequenceEqual(_conflicts))
-            Report = new HardwareReport(_version, Machine, _driver is not null, support, null, sensors, fans, _guard.NeedsRestart, _conflicts,
+            Report = new HardwareReport(_version, Machine, _driver is not null, support, _laptop?.Profile.Describe(_catalog.Source), sensors, fans, _guard.NeedsRestart, _conflicts,
                 Notes(hardware, live.Select(l => l.Raw), sensors));
         return structure;
     }
@@ -197,6 +228,74 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
             // el valor manual anterior: es mejor no cerrarla y dejar el ventilador al 100 %.
             if (!_guard.NeedsRestart) _computer?.Close();
             _computer = null;
+            _bus?.Dispose();
+            _bus = null;
+        }
+    }
+
+    private void ReleaseOwned()
+    {
+        foreach (var fan in Fans.Where(f => _guard.IsOwned(f.Id))) _guard.Restore(fan.Id);
+    }
+
+    /// <summary>Busca el perfil del modelo exacto y comprueba, solo leyendo, que encaja con el chip.</summary>
+    private void Identify(DateTimeOffset now)
+    {
+        _laptop = null;
+        _bus?.Dispose();
+        _bus = null;
+        _support = _catalog.ToModels().Evaluate(Machine);
+        _identified = true;
+        if (_support is not { Reason: SupportReason.ExactProfile, Profile: { } entry }) return;
+
+        SupportReport ReadOnly(SupportReason reason) => _support with { Level = SupportLevel.ReadOnly, Reason = reason };
+        if (_driver is null)
+        {
+            _support = ReadOnly(SupportReason.DriverMissing);
+            return;
+        }
+
+        try
+        {
+            _bus = new EcBus();
+            var fans = new EcFans(_catalog.Find(entry)!, _bus);
+            // Tras un cierre inesperado el chip sigue en manual: primero hay que soltarlo, no dudar del perfil.
+            var left = new OwnershipLog().Read().Any(fans.Has);
+            if (left || fans.LooksRight()) _laptop = fans;
+        }
+        catch (IOException e)
+        {
+            // Otro programa puede tenerlo ocupado, sobre todo al encender: se intenta de nuevo.
+            _errors["chip de la laptop"] = e.Message;
+            (_identified, _nextTry) = (false, now + IdentifyAgain);
+        }
+
+        if (_laptop is null) _support = ReadOnly(SupportReason.ProfileNotConfirmed);
+    }
+
+    private void PollLaptop(DateTimeOffset now)
+    {
+        try
+        {
+            _laptop?.Poll(now);
+        }
+        catch (IOException e)
+        {
+            // El chip puede estar ocupado un momento. Si la orden falla de verdad, el motor lo verá al escribir.
+            _errors["chip de la laptop"] = e.Message;
+        }
+    }
+
+    private void AddLaptopFans(List<FanDescriptor> fans, Dictionary<string, FanReading> speeds, DateTimeOffset now)
+    {
+        if (_laptop is null) return;
+        var rpm = _hpRows is { } rows && HpSensors.Fans(rows) is var reported && reported.Count == _laptop.Profile.Fans.Count ? reported : null;
+        for (var i = 0; i < _laptop.Profile.Fans.Count; i++)
+        {
+            var id = EcFans.IdOf(i);
+            fans.Add(new FanDescriptor(id, _laptop.Profile.Fans.Count == 1 ? "Ventilador" : $"Ventilador {i + 1}", FanKind.Fan,
+                IsControllable: true, CanRestore: true, ReportsRpm: rpm is not null, MinimumSafePercent: LaptopFloor, NeedsTest: true));
+            speeds[id] = new FanReading(rpm is not null && now - _hpReceived < 4 * VendorEvery ? rpm[i].Rpm : null, _laptop.PercentOf(i));
         }
     }
 
@@ -210,7 +309,8 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         // Primera vez, o PawnIO se acaba de instalar o quitar.
         Detecting?.Invoke();
         // Antes de cerrarla, los ventiladores vuelven a automático mientras aún se conoce su modo original.
-        foreach (var fan in Fans.Where(f => _guard.IsOwned(f.Id))) _guard.Restore(fan.Id);
+        ReleaseOwned();
+        (_identified, _nextTry) = (false, default);
         if (!_guard.NeedsRestart) _computer?.Close();
         _storageTask = null;
         _driver = driver;
@@ -293,6 +393,7 @@ public sealed class WindowsHardware : IHardwareProvider, IDisposable
         return
         [
             $"PawnIO: {_driver ?? "no instalado"}",
+            $"Catálogo de laptops: {_catalog.Version}, {_catalog.Source}",
             .. hardware.Select(h => $"Componente: {h.HardwareType}, {h.Name}"),
             .. _errors.Select(e => $"Error al leer {e.Key}: {e.Value}"),
             .. raw.Where(r => r.Kind == ReadingKind.Control).Select(r => $"Control: {r.Device}, {r.Index}, {r.Name}"),

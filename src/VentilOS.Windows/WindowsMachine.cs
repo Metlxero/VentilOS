@@ -15,8 +15,12 @@ public sealed class WindowsMachine : IMachineIdentitySource
         var board = First("SELECT Product FROM Win32_BaseBoard");
         var bios = First("SELECT SMBIOSBIOSVersion FROM Win32_BIOS");
         var chassis = First("SELECT ChassisTypes FROM Win32_SystemEnclosure")?["ChassisTypes"] as ushort[] ?? [];
+        var (vendor, model) = (Text(system, "Manufacturer"), Text(system, "Model"));
+        // Lenovo guarda en el modelo un código, como 20N2CTO1WW, y el nombre comercial en la versión.
+        if (Vendors.Normalize(vendor) == "LENOVO" && Text(First("SELECT Version FROM Win32_ComputerSystemProduct"), "Version") is var name && name.Contains(' '))
+            model = name;
         return new MachineIdentity(
-            Text(system, "Manufacturer"), Text(system, "Model"), Text(board, "Product"), Text(bios, "SMBIOSBIOSVersion"),
+            vendor, model, Text(board, "Product"), Text(bios, "SMBIOSBIOSVersion"),
             FormFactorDetector.Detect(chassis.Select(c => (int)c), First("SELECT Name FROM Win32_Battery") is not null));
     }
 

@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.WindowsServices;
+using VentilOS.Core.Laptops;
 using VentilOS.Windows;
 
 namespace VentilOS.Service;
@@ -31,7 +32,7 @@ public static class ServiceHost
 
     private static void Recover()
     {
-        using var hardware = new WindowsHardware(FanWorker.Version, []);
+        using var hardware = new WindowsHardware(FanWorker.Version, [], new CatalogStore(ServiceSetup.CatalogPath).Load());
         hardware.Recover();
     }
 
