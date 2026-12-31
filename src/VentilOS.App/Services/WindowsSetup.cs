@@ -22,6 +22,7 @@ public sealed class WindowsSetup : IWindowsSetup
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const int DeclinedByUser = 1223;
+    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(90);
 
     public Task<SetupResult> ActivateAsync() => RunElevated("instalar");
     public Task<SetupResult> RemoveAsync() => RunElevated("quitar");
@@ -54,8 +55,13 @@ public sealed class WindowsSetup : IWindowsSetup
                 UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden,
             });
             if (process is null) return SetupResult.Failed;
-            await process.WaitForExitAsync();
+            using var limit = new CancellationTokenSource(Limit);
+            await process.WaitForExitAsync(limit.Token);
             return process.ExitCode == 0 ? SetupResult.Done : SetupResult.Failed;
+        }
+        catch (OperationCanceledException)
+        {
+            return SetupResult.Failed;
         }
         catch (Win32Exception e)
         {

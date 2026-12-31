@@ -7,11 +7,12 @@ function Check($condition, $what) {
   Write-Host "Bien: $what"
 }
 
-function Install([switch]$Pawn, [switch]$Clean) {
+function Install([switch]$Pawn, [switch]$Clean, [int]$Wait) {
   $setup = Get-Item artifacts\*-instalador.exe
   $arguments = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=startup,pawnio', "/LOG=$env:RUNNER_TEMP\instalar.log")
   if ($Pawn) { $arguments += '/PAWNIO=1' }
   if ($Clean) { $arguments += '/LIMPIO=1' }
+  if ($Wait) { $arguments += "/ESPERA=$Wait" }
   $process = Start-Process $setup -ArgumentList $arguments -PassThru
   # Sin -Wait: esperaría también a VentilOS, que el instalador deja abierto.
   $null = $process.Handle
@@ -83,6 +84,16 @@ try {
   $window.Refresh()
   Check ($window.HasExited) 'la actualización cierra la aplicación'
   Check ((Get-Service VentilOS).Status -eq 'Running') 'el servicio sigue tras actualizar'
+
+  # El programa del servicio se congela, como pasó en una laptop real: no debe quedar deshabilitado.
+  $freeze = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\VentilOS.Service.exe'
+  Stop-Service VentilOS
+  $null = & sc.exe config VentilOS start= disabled
+  $null = New-Item $freeze -Force
+  Set-ItemProperty $freeze Debugger "$env:SystemRoot\System32\cmd.exe /k rem"
+  try { Install -Wait 8 } finally { Remove-Item $freeze }
+  Get-Content "$env:RUNNER_TEMP\instalar.log" | Where-Object { $_ -match 'Paso:|Resultado:|Siguen' }
+  Check ((Get-CimInstance Win32_Service -Filter "Name='VentilOS'").StartMode -eq 'Auto') 'un servicio congelado no queda deshabilitado'
 
   Install -Clean
   Check (-not ($marks | Where-Object { Test-Path $_ })) 'reinstalar desde cero borra los ajustes'

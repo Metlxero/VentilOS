@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using VentilOS.Core.Laptops;
 using VentilOS.Core.Machine;
+using VentilOS.Core.Safety;
 using VentilOS.Windows;
 
 namespace VentilOS.Service;
@@ -16,9 +17,9 @@ public static class ServiceHost
     {
         switch (args)
         {
-            case ["instalar"]: return Try(ServiceSetup.Install);
-            case ["quitar"]: return Try(ServiceSetup.Uninstall);
-            case ["detener"]: return Try(ServiceSetup.StopEverything);
+            case ["instalar"]: return TryLimited(ServiceSetup.Install);
+            case ["quitar"]: return TryLimited(ServiceSetup.Uninstall);
+            case ["detener"]: return TryLimited(ServiceSetup.StopEverything);
             case ["reconocer", var file]: return Try(() => Recognize(file));
             case [Watchdog.Argument, var pid] when int.TryParse(pid, out var service):
                 return Watchdog.Run(Console.In, () => Watchdog.Stop(service), () => Try(Recover));
@@ -52,6 +53,18 @@ public static class ServiceHost
         using var hardware = new WindowsHardware(FanWorker.Version, [], new CatalogStore(ServiceSetup.CatalogPath).Load());
         hardware.Recover();
     }
+
+    /// <summary>Menos que lo que esperan el instalador y la aplicación, para que el motivo quede anotado.</summary>
+    private static readonly TimeSpan SetupLimit = TimeSpan.FromSeconds(75);
+
+    /// <summary>Instalar no puede quedarse esperando para siempre: ocuparía los archivos y nadie sabría por qué.</summary>
+    private static int TryLimited(Action action) => Try(() =>
+    {
+        if (TimeLimit.Run(action, SetupLimit)) return;
+        var message = $"{ServiceSetup.ServiceName}: se acabó el tiempo en el paso \"{ServiceSetup.Step}\".";
+        TimeLimit.Run(() => EventLog.WriteEntry("Application", message, EventLogEntryType.Error), TimeSpan.FromSeconds(5));
+        Process.GetCurrentProcess().Kill();
+    });
 
     private static int Try(Action action)
     {

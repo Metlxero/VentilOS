@@ -163,7 +163,7 @@ var
   Found: TOutputMsgWizardPage;
   AlreadyPage: TInputOptionWizardPage;
   PawnPage: TDownloadWizardPage;
-  ServiceOk, PawnReady, PawnFailed, PawnRestart: Boolean;
+  ServiceOk, ServiceDisabled, PawnReady, PawnFailed, PawnRestart: Boolean;
 
 function ShellExecuteEx(var Info: TShellExecuteInfo): BOOL; external 'ShellExecuteExW@shell32.dll stdcall';
 function WaitForSingleObject(Handle: THandle; Milliseconds: DWORD): DWORD; external 'WaitForSingleObject@kernel32.dll stdcall';
@@ -220,7 +220,25 @@ end;
 
 function RunService(Parameters: String): Boolean;
 begin
-  Result := RunLimited(ExpandConstant('{app}\VentilOS.Service.exe'), Parameters, 90, True) = 0;
+  Result := RunLimited(ExpandConstant('{app}\VentilOS.Service.exe'), Parameters, StrToIntDef(ExpandConstant('{param:ESPERA|90}'), 90), True) = 0;
+end;
+
+function Sc(Parameters: String): Integer;
+begin
+  Result := RunLimited(ExpandConstant('{sys}\sc.exe'), Parameters, 40, True);
+end;
+
+{ Si "instalar" no responde, el servicio que ya estaba registrado se arranca con las ordenes de Windows. }
+function StartDirectly: Boolean;
+var
+  Code: Integer;
+begin
+  Result := False;
+  if Sc('config VentilOS start= auto') <> 0 then exit;
+  ServiceDisabled := False;
+  Code := Sc('start VentilOS');
+  { 1056: ya estaba en marcha. }
+  Result := (Code = 0) or (Code = 1056);
 end;
 
 { Un programa abierto no deja escribir en sus archivos. }
@@ -269,7 +287,8 @@ begin
   if Result or FanInUse then exit;
   Log('Siguen abiertos: se cierran a la fuerza');
   { Si no, Windows volveria a abrir el servicio a los 5 segundos. "instalar" lo deja otra vez en automatico. }
-  RunLimited(ExpandConstant('{sys}\sc.exe'), 'config VentilOS start= disabled', 15, True);
+  ServiceDisabled := True;
+  Sc('config VentilOS start= disabled');
   RunLimited(ExpandConstant('{sys}\taskkill.exe'), '/F /IM VentilOS.App.exe /IM VentilOS.Service.exe /IM ventilos.exe', 15, True);
   Result := WaitUntilFree(15);
 end;
@@ -319,6 +338,12 @@ begin
   Log('PawnIO: codigo ' + IntToStr(Code));
   PawnRestart := Code = 3010;
   PawnFailed := (Code <> 0) and not PawnRestart;
+end;
+
+{ Pase lo que pase, incluso si se cancela, el servicio no se queda deshabilitado. }
+procedure DeinitializeSetup;
+begin
+  if ServiceDisabled then Sc('config VentilOS start= auto');
 end;
 
 function NeedRestart: Boolean;
@@ -390,6 +415,7 @@ begin
     InstallPawn;
     WizardForm.StatusLabel.Caption := CustomMessage('StatusService');
     ServiceOk := RunService('instalar');
+    if ServiceOk then ServiceDisabled := False else ServiceOk := StartDirectly;
     WizardForm.StatusLabel.Caption := CustomMessage('StatusMachine');
     Recognize;
     if PawnFailed then

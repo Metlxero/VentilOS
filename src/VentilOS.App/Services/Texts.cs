@@ -80,8 +80,8 @@ public static class Texts
         ["home.activate.button"] = ("Activar", "Turn on"),
         ["home.activate.declined"] = ("Windows no recibió tu permiso, así que no se cambió nada.", "Windows didn't get your permission, so nothing changed."),
         ["home.activate.failed"] = (
-            "No se pudo activar. Descomprime la carpeta completa del programa y prueba otra vez.",
-            "It couldn't be turned on. Extract the program's whole folder and try again."),
+            "No se pudo activar. Reinicia la computadora y prueba otra vez. Si sigue igual, vuelve a instalar VentilOS.",
+            "It couldn't be turned on. Restart the computer and try again. If that doesn't help, reinstall VentilOS."),
         ["home.driver.title"] = ("Falta una pieza para ver la temperatura del procesador", "One piece is missing to see the processor temperature"),
         ["home.driver.body"] = (
             "Se llama PawnIO, es gratis y de código abierto. Descárgala de su página oficial e instálala.",

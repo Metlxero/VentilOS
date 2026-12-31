@@ -17,6 +17,11 @@ public static class ServiceSetup
     private const string AppProcess = AppInfo.Name + ".App";
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(20), CloseWait = TimeSpan.FromSeconds(10);
 
+    private static readonly TimeSpan ScWait = TimeSpan.FromSeconds(15);
+
+    /// <summary>En qué paso va, para poder decir dónde se quedó si Windows no responde.</summary>
+    public static string Step { get; private set; } = "inicio";
+
     private static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AppInfo.Name);
     private static string Target => Path.Combine(Root, "Servicio");
 
@@ -35,14 +40,18 @@ public static class ServiceSetup
         if (!string.Equals(source, folder, StringComparison.OrdinalIgnoreCase)) Copy(source, folder);
 
         var path = $"\"{Path.Combine(folder, Path.GetFileName(Environment.ProcessPath!))}\"";
+        Step = "buscar el servicio";
         if (Find() is null)
             Sc("create", ServiceName, "binPath=", path, "start=", "auto", "DisplayName=", $"{AppInfo.Name}: ventiladores y sensores");
+        else if (string.Equals(RegisteredPath(), path, StringComparison.OrdinalIgnoreCase))
+            Sc("config", ServiceName, "start=", "auto");
         else
             Sc("config", ServiceName, "binPath=", path, "start=", "auto");
         Sc("description", ServiceName, "Lee temperaturas y controla los ventiladores que se le permitan. Al detenerse, les devuelve el modo automático.");
         Sc("failure", ServiceName, "reset=", "86400", "actions=", "restart/5000/restart/30000//0");
 
         using var service = Find() ?? throw new InvalidOperationException("Windows no registró el servicio.");
+        Step = "arrancar el servicio";
         service.Start();
         service.WaitForStatus(ServiceControllerStatus.Running, Wait);
     }
@@ -77,6 +86,7 @@ public static class ServiceSetup
     /// </summary>
     private static void CloseApp()
     {
+        Step = "cerrar la aplicación";
         if (EventWaitHandle.TryOpenExisting(AppInfo.QuitSignal, out var quit))
         {
             using (quit) quit.Set();
@@ -108,8 +118,15 @@ public static class ServiceSetup
     private static ServiceController? Find() =>
         ServiceController.GetServices().FirstOrDefault(s => s.ServiceName.Equals(ServiceName, StringComparison.OrdinalIgnoreCase));
 
+    private static string? RegisteredPath()
+    {
+        using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\" + ServiceName);
+        return key?.GetValue("ImagePath") as string;
+    }
+
     private static void Stop()
     {
+        Step = "detener el servicio";
         using var service = Find();
         if (service is null || service.Status == ServiceControllerStatus.Stopped) return;
         if (service.Status != ServiceControllerStatus.StopPending) service.Stop();
@@ -118,6 +135,7 @@ public static class ServiceSetup
 
     private static void Copy(string source, string target)
     {
+        Step = "copiar los archivos";
         // Se vacía antes para no mezclar archivos de dos versiones.
         if (Directory.Exists(target)) Empty(target);
         foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
@@ -147,10 +165,16 @@ public static class ServiceSetup
 
     private static void Sc(params string[] arguments)
     {
+        Step = $"sc {arguments[0]}";
         var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "sc.exe")) { UseShellExecute = false, CreateNoWindow = true };
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
-        process.WaitForExit();
+        if (!process.WaitForExit(ScWait))
+        {
+            process.Kill();
+            throw new System.TimeoutException($"sc {arguments[0]} no respondió.");
+        }
+
         if (process.ExitCode != 0) throw new InvalidOperationException($"sc {arguments[0]} devolvió {process.ExitCode}.");
     }
 
