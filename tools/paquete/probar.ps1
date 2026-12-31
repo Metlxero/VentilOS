@@ -59,14 +59,19 @@ try {
   Check ($window.HasExited) 'la actualización cierra la aplicación'
   Check ((Get-Service VentilOS).Status -eq 'Running') 'el servicio sigue tras actualizar'
 
+  # Justo después de instalar: la aplicación todavía está arrancando y aun así debe cerrarse.
   $process = Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait -PassThru
   Check ($process.ExitCode -eq 0) 'el desinstalador termina'
   Start-Sleep 5
   Check (-not (Get-Service VentilOS -ErrorAction SilentlyContinue)) 'no queda el servicio'
+  Check (-not (Get-Process VentilOS* -ErrorAction SilentlyContinue)) 'no queda ningún proceso'
   Check (-not (Test-Path $app)) 'no queda la carpeta'
   Check (-not (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -ErrorAction SilentlyContinue).VentilOS) 'no queda el inicio automático'
 }
 catch {
+  Write-Host '--- Procesos y servicio'
+  Get-Process VentilOS* -ErrorAction SilentlyContinue | Format-Table Id, Name, StartTime
+  sc.exe query VentilOS
   Write-Host '--- Registro de eventos'
   Get-WinEvent -LogName Application -MaxEvents 40 | Where-Object { $_.Message -match 'VentilOS' } | Select-Object -First 8 | ForEach-Object { $_.TimeCreated; $_.Message }
   if (Test-Path $app) { Get-ChildItem $app -Recurse | Select-Object -First 20 FullName }

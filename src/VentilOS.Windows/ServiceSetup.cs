@@ -14,7 +14,8 @@ namespace VentilOS.Windows;
 public static class ServiceSetup
 {
     public const string ServiceName = AppInfo.Name;
-    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(20);
+    private const string AppProcess = AppInfo.Name + ".App";
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(20), CloseWait = TimeSpan.FromSeconds(10);
 
     private static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AppInfo.Name);
     private static string Target => Path.Combine(Root, "Servicio");
@@ -70,17 +71,38 @@ public static class ServiceSetup
         if (Directory.Exists(Path.GetDirectoryName(PlanPath))) Empty(Path.GetDirectoryName(PlanPath)!);
     }
 
+    /// <summary>
+    /// Se le pide que se cierre. Si no responde, o está abierta en la sesión de otra persona, se cierra a la
+    /// fuerza: solo es la ventana, y una ventana atascada no debe dejar instalado el servicio.
+    /// </summary>
     private static void CloseApp()
     {
-        if (!EventWaitHandle.TryOpenExisting(AppInfo.QuitSignal, out var quit)) return;
-        using (quit) quit.Set();
-        var limit = DateTime.UtcNow + Wait;
-        while (Mutex.TryOpenExisting(AppInfo.RunningMutex, out var running))
+        if (EventWaitHandle.TryOpenExisting(AppInfo.QuitSignal, out var quit))
         {
-            running.Dispose();
-            if (DateTime.UtcNow > limit) throw new System.TimeoutException("La aplicación sigue abierta.");
-            Thread.Sleep(200);
+            using (quit) quit.Set();
+            var limit = DateTime.UtcNow + CloseWait;
+            while (DateTime.UtcNow < limit && Mutex.TryOpenExisting(AppInfo.RunningMutex, out var running))
+            {
+                running.Dispose();
+                Thread.Sleep(200);
+            }
         }
+
+        foreach (var process in Process.GetProcessesByName(AppProcess))
+            using (process)
+            {
+                try
+                {
+                    // Solo la copia instalada, no otro programa que se llame igual.
+                    if (process.WaitForExit(TimeSpan.FromSeconds(2)) || process.MainModule?.FileName.StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) != true) continue;
+                    process.Kill();
+                    process.WaitForExit(CloseWait);
+                }
+                catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    // Ya se había cerrado.
+                }
+            }
     }
 
     private static ServiceController? Find() =>

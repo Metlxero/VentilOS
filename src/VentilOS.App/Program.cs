@@ -8,10 +8,18 @@ public static class Program
     public const string TrayArgument = "--bandeja";
     private const string SimulatorArgument = "--simulador";
 
-    /// <summary>Otra copia del programa pidió abrir la ventana.</summary>
-    public static event Action? OpenRequested;
+    private static EventWaitHandle? _open, _quit;
 
-    public static event Action? QuitRequested;
+    /// <summary>
+    /// Atiende a otra copia del programa que pide abrir la ventana, y al instalador que pide cerrar antes de
+    /// cambiar los archivos. Se llama con la aplicación ya lista: lo pedido durante el arranque queda en espera.
+    /// </summary>
+    public static void Listen(Action open, Action quit)
+    {
+        if (_open is null || _quit is null) return;
+        ThreadPool.RegisterWaitForSingleObject(_open, (_, _) => open(), null, Timeout.Infinite, false);
+        ThreadPool.RegisterWaitForSingleObject(_quit, (_, _) => quit(), null, Timeout.Infinite, true);
+    }
 
     [STAThread]
     public static void Main(string[] args)
@@ -29,12 +37,8 @@ public static class Program
                 return;
             }
 
-            var waiting = ThreadPool.RegisterWaitForSingleObject(open, (_, _) => OpenRequested?.Invoke(), null, Timeout.Infinite, false);
-            // El instalador pide cerrar antes de cambiar los archivos.
-            var leaving = ThreadPool.RegisterWaitForSingleObject(quit, (_, _) => QuitRequested?.Invoke(), null, Timeout.Infinite, true);
+            (_open, _quit) = (open, quit);
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-            waiting.Unregister(null);
-            leaving.Unregister(null);
             return;
         }
 

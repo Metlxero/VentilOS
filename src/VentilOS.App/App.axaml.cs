@@ -101,8 +101,7 @@ public sealed class App : Application
             _service.Updated += UpdateTray;
             _service.Restructured += () => CreateTray(desktop);
             if (!StartInTray) desktop.MainWindow = _window;
-            Program.OpenRequested += () => Dispatcher.UIThread.Post(OpenWindow);
-            Program.QuitRequested += () => Dispatcher.UIThread.Post(() => Quit(desktop));
+            Program.Listen(() => Dispatcher.UIThread.Post(OpenWindow), () => Dispatcher.UIThread.Post(() => Quit(desktop)));
             if (!UseSimulator)
             {
                 _updater = Updater.Create(Path.Combine(Path.GetTempPath(), AppInfo.Name));
